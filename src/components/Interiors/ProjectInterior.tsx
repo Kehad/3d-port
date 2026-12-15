@@ -1,120 +1,99 @@
 import React, { useState } from 'react';
-import { ExternalLink, Github, Sparkles, Layers, LogOut } from 'lucide-react';
+import { ExternalLink, Github, Layers } from 'lucide-react';
 import { PROJECTS } from '../../data/projects';
 
 interface ProjectInteriorProps {
   onExit: () => void;
 }
 
-export const ProjectInterior: React.FC<ProjectInteriorProps> = ({ onExit }) => {
+export const ProjectInterior: React.FC<ProjectInteriorProps> = ({ onExit: _onExit }) => {
   const [selectedProjId, setSelectedProjId] = useState(PROJECTS[0].id);
-
   const activeProj = PROJECTS.find((p) => p.id === selectedProjId) || PROJECTS[0];
 
   return (
-    <div className="w-full max-w-4xl glass-panel rounded-3xl p-6 sm:p-8 text-white shadow-2xl border border-amber-500/30 overflow-y-auto max-h-[85vh] animate-in fade-in duration-300">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3 mb-4">
-        <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1.5 shadow-sm">
-          <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-          MANSION 04 // DIGITAL EXHIBITION ROOM
-        </span>
-        <button
-          onClick={onExit}
-          className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-mono text-slate-300 hover:text-white transition-all flex items-center gap-1.5 border border-white/10"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Exit Room</span>
-        </button>
+    <div className="w-full h-full flex flex-col text-slate-100" style={{ fontFamily: "'Quicksand', system-ui, sans-serif" }}>
+      {/* Title */}
+      <div className="mb-3">
+        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white" style={{ letterSpacing: '-0.03em' }}>
+          PROJECTS SHOWCASE
+        </h1>
+        <p className="text-sm text-slate-400 mt-0.5">Shipped systems, live demos & architecture overviews.</p>
       </div>
 
-      <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight mb-2">
-        Shipped Projects &amp; Demos
-      </h1>
-      <p className="text-xs sm:text-sm text-slate-300 mb-6 font-mono leading-relaxed">
-        Interactive 3D showcases, architecture overviews, and live deployment links for featured systems.
-      </p>
-
-      {/* Project Selector Tabs */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-6">
+      {/* Pill Tab Row — project selector */}
+      <div
+        className="flex items-center gap-1 p-1 rounded-full mb-3 flex-shrink-0 self-start flex-wrap"
+        style={{ background: 'rgba(30,41,59,0.8)', border: '1px solid rgba(255,255,255,0.07)' }}
+      >
         {PROJECTS.map((proj) => {
-          const isSelected = selectedProjId === proj.id;
+          const isActive = selectedProjId === proj.id;
           return (
             <button
               key={proj.id}
               onClick={() => setSelectedProjId(proj.id)}
-              className={`p-3.5 rounded-2xl text-left border transition-all cursor-pointer flex flex-col justify-between ${
-                isSelected
-                  ? 'bg-amber-950/70 border-amber-400 shadow-glow-amber text-white'
-                  : 'bg-white/5 border-white/10 text-slate-400 hover:text-slate-200 hover:bg-white/10'
-              }`}
+              className="px-3 py-1.5 rounded-full text-sm font-semibold transition-all cursor-pointer"
+              style={{
+                background: isActive ? 'rgb(37,99,235)' : 'transparent',
+                color: isActive ? 'white' : 'rgb(148,163,184)',
+                fontSize: '13px',
+                maxWidth: '140px',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+              title={proj.title}
             >
-              <div className="flex items-center justify-between gap-1 mb-1">
-                <span className="text-[10px] font-mono uppercase font-bold text-amber-400">
-                  Bay 0{proj.bayNumber}
-                </span>
-                <span className="text-[10px] font-mono text-slate-500 uppercase">
-                  {proj.hologramType}
-                </span>
-              </div>
-              <span className="text-sm font-bold text-white truncate">
-                {proj.title}
-              </span>
+              {proj.title.length > 14 ? proj.title.slice(0, 13) + '…' : proj.title}
             </button>
           );
         })}
       </div>
 
-      {/* Featured Project Showcase */}
-      <div className="bg-slate-900/80 rounded-2xl p-5 sm:p-6 border border-white/10">
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <span
-            className="px-2.5 py-0.5 rounded-full text-xs font-bold text-slate-950 uppercase tracking-wider font-mono"
-            style={{ backgroundColor: activeProj.accentColor }}
-          >
-            0{activeProj.bayNumber} // Shipped Showcase
-          </span>
-          <span className="text-xs font-mono text-slate-400">
-            {activeProj.hologramType.toUpperCase()} HOLOGRAM
-          </span>
+      {/* Status line */}
+      <p className="text-xs font-mono text-slate-500 mb-3 flex-shrink-0">
+        Projects Hall · <span className="text-slate-400">Bay 0{activeProj.bayNumber}</span> · {activeProj.hologramType.toUpperCase()}
+      </p>
+
+      {/* Detail content */}
+      <div className="flex-1 overflow-y-auto min-h-0 space-y-3">
+        {/* Project header */}
+        <div className="p-4 rounded-2xl" style={{ background: 'rgb(30,41,59)', border: '1px solid rgba(255,255,255,0.07)' }}>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span
+              className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider font-mono text-slate-950"
+              style={{ backgroundColor: activeProj.accentColor }}
+            >
+              Bay 0{activeProj.bayNumber} · Shipped
+            </span>
+            <span className="text-xs font-mono text-slate-500 uppercase">{activeProj.hologramType} Hologram</span>
+          </div>
+          <h2 className="text-xl font-bold text-white mb-1">{activeProj.title}</h2>
+          <p className="text-sm font-mono mb-3" style={{ color: activeProj.accentColor }}>{activeProj.subtitle}</p>
+          <p className="text-sm text-slate-300 leading-relaxed">{activeProj.description}</p>
         </div>
 
-        <h2 className="text-2xl font-bold text-white mb-1">
-          {activeProj.title}
-        </h2>
-        <p className="text-sm text-amber-400 font-mono mb-4">
-          {activeProj.subtitle}
-        </p>
-
-        <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-5">
-          {activeProj.description}
-        </p>
-
-        {/* Metrics Grid */}
-        <div className="grid grid-cols-2 gap-3 mb-5">
+        {/* Metrics */}
+        <div className="grid grid-cols-2 gap-2.5">
           {activeProj.metrics.map((m, i) => (
-            <div key={i} className="p-3 rounded-xl bg-white/5 border border-white/10">
-              <div className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">
-                {m.label}
-              </div>
-              <div className="text-base font-bold font-mono text-amber-300">
-                {m.value}
-              </div>
+            <div key={i} className="p-3 rounded-xl" style={{ background: 'rgb(30,41,59)', border: '1px solid rgba(255,255,255,0.07)' }}>
+              <div className="text-[10px] font-mono text-slate-500 uppercase tracking-wider mb-1">{m.label}</div>
+              <div className="text-base font-bold font-mono text-amber-300">{m.value}</div>
             </div>
           ))}
         </div>
 
-        {/* Tech Stack Tags */}
-        <div className="mb-6">
-          <div className="text-xs font-mono font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+        {/* Tech Stack */}
+        <div className="p-4 rounded-2xl" style={{ background: 'rgb(30,41,59)', border: '1px solid rgba(255,255,255,0.07)' }}>
+          <div className="text-xs font-mono font-bold text-slate-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
             <Layers className="w-3.5 h-3.5 text-amber-400" />
-            Architecture &amp; Libraries
+            Architecture & Libraries
           </div>
           <div className="flex flex-wrap gap-1.5">
             {activeProj.techStack.map((tech) => (
               <span
                 key={tech}
-                className="px-2.5 py-1 text-xs rounded-md bg-slate-800 text-slate-200 border border-slate-700 font-mono"
+                className="px-2.5 py-1 text-xs rounded-lg font-mono text-slate-300"
+                style={{ background: 'rgb(15,23,42)', border: '1px solid rgba(255,255,255,0.07)' }}
               >
                 {tech}
               </span>
@@ -122,16 +101,17 @@ export const ProjectInterior: React.FC<ProjectInteriorProps> = ({ onExit }) => {
           </div>
         </div>
 
-        {/* Action Buttons: Live Prototype & Source Repo */}
-        <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-white/10">
+        {/* Action Buttons */}
+        <div className="flex flex-wrap items-center gap-3">
           {activeProj.liveUrl && (
             <a
               href={activeProj.liveUrl}
               target="_blank"
               rel="noreferrer"
-              className="flex-1 py-3 px-4 rounded-xl font-bold text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-glow-amber transition-all flex items-center justify-center gap-2"
+              className="flex-1 py-3 px-4 rounded-xl font-bold text-sm text-white transition-all flex items-center justify-center gap-2 hover:brightness-110"
+              style={{ background: 'rgb(37,99,235)' }}
             >
-              <span>Launch Live Prototype</span>
+              <span>Launch Live Demo</span>
               <ExternalLink className="w-4 h-4" />
             </a>
           )}
@@ -140,10 +120,11 @@ export const ProjectInterior: React.FC<ProjectInteriorProps> = ({ onExit }) => {
               href={activeProj.githubUrl}
               target="_blank"
               rel="noreferrer"
-              className="py-3 px-5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-all flex items-center gap-2 border border-white/15"
+              className="py-3 px-5 rounded-xl font-bold text-sm text-white transition-all flex items-center gap-2 hover:bg-white/10"
+              style={{ background: 'rgb(30,41,59)', border: '1px solid rgba(255,255,255,0.1)' }}
             >
               <Github className="w-4 h-4" />
-              <span>Inspect Source Code</span>
+              <span>Source Code</span>
             </a>
           )}
         </div>
@@ -151,4 +132,3 @@ export const ProjectInterior: React.FC<ProjectInteriorProps> = ({ onExit }) => {
     </div>
   );
 };
-

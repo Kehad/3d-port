@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { AvatarGender } from '../../types/testsprite';
@@ -7,522 +7,811 @@ interface AvatarModelProps {
   gender: AvatarGender;
   pose?: 'standing' | 'walking' | 'biking' | 'driving';
   speed?: number;
+  steeringAngle?: number;
   outfitColor?: string;
   hairColor?: string;
 }
 
 /**
- * High-fidelity stylized avatar model matching user reference imagery:
- * - Male: Dusty mauve/lavender sweatshirt with flap sleeve pocket, slate-blue chinos, white sneakers, smartphone to ear.
- * - Female: Camel wool trench coat, dark charcoal turtleneck, rolled blue jeans, tan ankle boots, white designer handbag.
+ * Helper to create a smooth anatomical LatheGeometry from [radius, y] profile points,
+ * optionally scaled in X/Z for realistic elliptical cross-sections (chest, calves, etc.).
  */
+function createSculptedLimb(
+  profile: Array<[number, number]>,
+  segments = 20,
+  scaleX = 1,
+  scaleZ = 1
+): THREE.BufferGeometry {
+  const pts = profile.map(([r, y]) => new THREE.Vector2(r, y));
+  const geo = new THREE.LatheGeometry(pts, segments);
+  if (scaleX !== 1 || scaleZ !== 1) {
+    geo.scale(scaleX, 1, scaleZ);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export const AvatarModel: React.FC<AvatarModelProps> = ({
   gender = 'male',
-  pose = 'standing',
+  pose = 'walking',
   speed = 0,
+  steeringAngle = 0,
   outfitColor,
   hairColor,
 }) => {
-  const torsoRef = useRef<THREE.Group>(null);
+  const rootRef = useRef<THREE.Group>(null);
+  const pelvisRef = useRef<THREE.Group>(null);
+  const spineRef = useRef<THREE.Group>(null);
+  const chestRef = useRef<THREE.Group>(null);
   const headRef = useRef<THREE.Group>(null);
-  const leftArmRef = useRef<THREE.Group>(null);
-  const rightArmRef = useRef<THREE.Group>(null);
-  const leftLegRef = useRef<THREE.Group>(null);
-  const rightLegRef = useRef<THREE.Group>(null);
+
+  // Articulated Lower Body (Thigh -> Knee -> Ankle)
+  const leftThighRef = useRef<THREE.Group>(null);
+  const leftKneeRef = useRef<THREE.Group>(null);
+  const leftAnkleRef = useRef<THREE.Group>(null);
+
+  const rightThighRef = useRef<THREE.Group>(null);
+  const rightKneeRef = useRef<THREE.Group>(null);
+  const rightAnkleRef = useRef<THREE.Group>(null);
+
+  // Articulated Upper Body (Shoulder -> Elbow -> Wrist)
+  const leftShoulderRef = useRef<THREE.Group>(null);
+  const leftElbowRef = useRef<THREE.Group>(null);
+  const rightShoulderRef = useRef<THREE.Group>(null);
+  const rightElbowRef = useRef<THREE.Group>(null);
+
+  // Secondary motion refs (coat tails, female hair, handbag)
+  const coatTailRef = useRef<THREE.Group>(null);
+  const hairBackRef = useRef<THREE.Group>(null);
   const handbagRef = useRef<THREE.Group>(null);
 
-  const walkCycle = useRef(0);
+  const animCycle = useRef(0);
+  const runBlend = useRef(0);
   const isFemale = gender === 'female';
 
-  // Default color palettes inspired directly by reference photos
-  const maleSweatshirtColor = outfitColor || '#c49bb0'; // Dusty rose / lavender-pink sweatshirt
-  const maleRibbingColor = '#b58ca1';
-  const maleChinosColor = '#56748e'; // Slate-blue tailored chinos
-  const maleShoeColor = '#ffffff'; // Crisp white sneakers
-  const maleHairColor = hairColor || '#1c1917'; // Short dark brown / black
+  // Sculpted anatomical geometries
+  const geo = useMemo(() => {
+    // Pelvis / Hips
+    const pelvisGeo = createSculptedLimb(
+      [
+        [0.01, -0.10],
+        [isFemale ? 0.145 : 0.155, -0.06],
+        [isFemale ? 0.175 : 0.17, 0.02],
+        [isFemale ? 0.14 : 0.155, 0.10],
+        [0.01, 0.12],
+      ],
+      24,
+      1.05,
+      0.72
+    );
 
-  const femaleCoatColor = outfitColor || '#b88251'; // Camel / warm tan trench coat
-  const femaleTurtleneckColor = '#1e2430'; // Dark charcoal / deep navy turtleneck
-  const femaleJeansColor = '#2e435c'; // Blue denim jeans
-  const femaleBootColor = '#99582a'; // Camel / tan suede ankle boots
-  const femaleHairColor = hairColor || '#382218'; // Chocolate brown with bangs
-  const femaleSkinTone = '#fed7aa';
-  const maleSkinTone = '#fed7aa';
+    // Sculpted Torso (waist -> ribcage -> chest -> shoulders)
+    const torsoGeo = isFemale
+      ? createSculptedLimb(
+          [
+            [0.01, 0.0],
+            [0.125, 0.02],
+            [0.115, 0.14], // tapered waist
+            [0.145, 0.28], // ribcage / bust
+            [0.158, 0.39], // upper chest
+            [0.135, 0.46], // shoulder slope
+            [0.055, 0.49], // neck base
+            [0.01, 0.50],
+          ],
+          24,
+          1.08,
+          0.74
+        )
+      : createSculptedLimb(
+          [
+            [0.01, 0.0],
+            [0.155, 0.02], // sweatshirt ribbed hem
+            [0.165, 0.14], // relaxed waist
+            [0.185, 0.30], // chest / lats
+            [0.195, 0.41], // broad shoulders
+            [0.165, 0.48], // trapezius slope
+            [0.072, 0.51], // crew collar
+            [0.01, 0.52],
+          ],
+          24,
+          1.12,
+          0.76
+        );
 
-  useFrame((state, delta) => {
+    // Sculpted Thigh (tapered from hip to knee)
+    const thighGeo = createSculptedLimb(
+      [
+        [0.01, -0.43],
+        [0.062, -0.41], // knee top
+        [0.072, -0.26], // lower quad
+        [0.088, -0.10], // upper quad/hamstring
+        [0.094, -0.01], // hip root
+        [0.01, 0.01],
+      ],
+      18,
+      0.95,
+      1.02
+    );
+
+    // Sculpted Calf/Shin (with realistic gastrocnemius muscle curve)
+    const shinGeo = createSculptedLimb(
+      [
+        [0.01, -0.40],
+        [0.044, -0.38], // ankle
+        [0.052, -0.25], // Achilles taper
+        [0.068, -0.13], // calf muscle belly
+        [0.062, -0.02], // knee bottom
+        [0.01, 0.0],
+      ],
+      18,
+      0.92,
+      1.04
+    );
+
+    // Sculpted Upper Arm (deltoid to elbow)
+    const upperArmGeo = createSculptedLimb(
+      [
+        [0.01, -0.29],
+        [0.045, -0.27], // elbow
+        [0.054, -0.15], // bicep/tricep
+        [0.060, -0.03], // deltoid
+        [0.01, 0.0],
+      ],
+      16,
+      0.96,
+      0.96
+    );
+
+    // Sculpted Forearm (elbow to wrist)
+    const forearmGeo = createSculptedLimb(
+      [
+        [0.01, -0.26],
+        [0.034, -0.24], // wrist
+        [0.046, -0.10], // brachioradialis
+        [0.048, -0.01], // elbow
+        [0.01, 0.0],
+      ],
+      16,
+      0.95,
+      0.95
+    );
+
+    // Sculpted Shoe / Boot (sleek low-poly foot profile extruded)
+    const shoeShape = new THREE.Shape();
+    shoeShape.moveTo(-0.075, 0.0);
+    shoeShape.lineTo(0.145, 0.0);
+    shoeShape.quadraticCurveTo(0.18, 0.01, 0.175, 0.045); // rounded toe
+    shoeShape.quadraticCurveTo(0.14, 0.075, 0.04, 0.085); // vamp/instep
+    shoeShape.lineTo(-0.045, 0.095); // ankle collar
+    shoeShape.quadraticCurveTo(-0.085, 0.09, -0.08, 0.035); // heel counter
+    shoeShape.closePath();
+
+    const shoeGeo = new THREE.ExtrudeGeometry(shoeShape, {
+      depth: 0.09,
+      bevelEnabled: true,
+      bevelThickness: 0.016,
+      bevelSize: 0.014,
+      bevelSegments: 3,
+      curveSegments: 12,
+    });
+    shoeGeo.translate(0, -0.04, -0.045);
+    shoeGeo.rotateY(-Math.PI / 2); // align toe along +Z
+    shoeGeo.computeVertexNormals();
+
+    return {
+      pelvisGeo,
+      torsoGeo,
+      thighGeo,
+      shinGeo,
+      upperArmGeo,
+      forearmGeo,
+      shoeGeo,
+    };
+  }, [isFemale]);
+
+  // Realistic PBR Materials
+  const mats = useMemo(() => {
+    const skinTone = isFemale ? '#f4bfa0' : '#e6ab88';
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: skinTone,
+      roughness: 0.55,
+      metalness: 0.02,
+    });
+
+    const lipMat = new THREE.MeshStandardMaterial({
+      color: isFemale ? '#c86d6d' : '#b9786b',
+      roughness: 0.45,
+    });
+
+    const eyeWhiteMat = new THREE.MeshStandardMaterial({
+      color: '#f8fafc',
+      roughness: 0.2,
+    });
+
+    const irisMat = new THREE.MeshStandardMaterial({
+      color: isFemale ? '#3b5249' : '#2d1e17',
+      roughness: 0.15,
+    });
+
+    const maleSweatshirt = new THREE.MeshStandardMaterial({
+      color: outfitColor || '#b8859e', // Dusty mauve sweatshirt (Image 1)
+      roughness: 0.88,
+    });
+
+    const maleChinos = new THREE.MeshStandardMaterial({
+      color: '#4b6584', // Slate blue chinos (Image 1)
+      roughness: 0.78,
+    });
+
+    const femaleCoat = new THREE.MeshStandardMaterial({
+      color: outfitColor || '#b87b44', // Camel wool trench coat (Image 2)
+      roughness: 0.84,
+    });
+
+    const femaleTurtleneck = new THREE.MeshStandardMaterial({
+      color: '#18202c', // Deep charcoal/navy turtleneck
+      roughness: 0.72,
+    });
+
+    const femaleDenim = new THREE.MeshStandardMaterial({
+      color: '#253952', // Indigo slim jeans
+      roughness: 0.82,
+    });
+
+    const femaleBoot = new THREE.MeshStandardMaterial({
+      color: '#9c5a2d', // Tan suede ankle boots
+      roughness: 0.68,
+    });
+
+    const shoeWhite = new THREE.MeshStandardMaterial({
+      color: '#f8fafc', // Crisp white sneakers
+      roughness: 0.35,
+    });
+
+    const soleMat = new THREE.MeshStandardMaterial({
+      color: isFemale ? '#291a11' : '#e2e8f0',
+      roughness: 0.7,
+    });
+
+    const hairMat = new THREE.MeshStandardMaterial({
+      color: hairColor || (isFemale ? '#3d2214' : '#1b1411'),
+      roughness: 0.65,
+    });
+
+    return {
+      skin: skinMat,
+      lip: lipMat,
+      eyeWhite: eyeWhiteMat,
+      iris: irisMat,
+      maleSweatshirt,
+      maleChinos,
+      femaleCoat,
+      femaleTurtleneck,
+      femaleDenim,
+      femaleBoot,
+      shoeWhite,
+      sole: soleMat,
+      hair: hairMat,
+      darkTrim: new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.6 }),
+      goldAccent: new THREE.MeshStandardMaterial({ color: '#d97706', metalness: 0.85, roughness: 0.25 }),
+    };
+  }, [outfitColor, hairColor, isFemale]);
+
+  useFrame((state, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
-    const isMoving = Math.abs(speed) > 0.001;
+    const absSpeed = Math.abs(speed);
+    const isMoving = absSpeed > 0.01;
+    const dir = speed >= 0 ? 1 : -1;
 
     if (pose === 'walking') {
-      if (isMoving) {
-        walkCycle.current += delta * Math.max(Math.abs(speed) * 85, 5.0);
-      } else {
-        walkCycle.current = THREE.MathUtils.lerp(walkCycle.current, 0, 0.1);
-      }
-      const cycle = walkCycle.current;
-      const swing = isMoving ? 0.65 : 0;
+      // Smoothly blend between idle standing and active running/jogging
+      runBlend.current = THREE.MathUtils.lerp(
+        runBlend.current,
+        isMoving ? Math.min(1, 0.35 + absSpeed * 0.75) : 0,
+        1 - Math.exp(-dt * 10)
+      );
+      const blend = runBlend.current;
 
-      // Legs swing
-      if (leftLegRef.current && rightLegRef.current) {
-        leftLegRef.current.rotation.x = Math.sin(cycle) * swing;
-        rightLegRef.current.rotation.x = -Math.sin(cycle) * swing;
-        leftLegRef.current.position.y = 0.88;
-        rightLegRef.current.position.y = 0.88;
-      }
+      // Realistic human running cadence: ~2.0 - 3.3 strides/sec (6 to 13.5 rad/s)
+      // Direction sign reverses cycle cleanly when moving backward (backpedaling)
+      const cadence = isMoving ? 5.5 + absSpeed * 8.0 : 2.2;
+      animCycle.current += dt * cadence * (isMoving ? dir : 1);
+      const cycle = animCycle.current;
 
-      // Arms swing
-      if (leftArmRef.current && rightArmRef.current) {
-        if (!isFemale && !isMoving) {
-          // Male holding phone idle
-          rightArmRef.current.rotation.set(1.4, -0.4, 0.3);
-          leftArmRef.current.rotation.x = 0;
-        } else {
-          leftArmRef.current.rotation.x = -Math.sin(cycle) * swing * 0.7;
-          rightArmRef.current.rotation.x = Math.sin(cycle) * swing * 0.7;
-          rightArmRef.current.rotation.y = 0;
-          rightArmRef.current.rotation.z = 0;
-        }
-      }
+      // Idle breathing baseline
+      const idleBreath = Math.sin(t * 2.1);
 
-      // Torso bob
-      if (torsoRef.current) {
-        const bob = isMoving ? Math.abs(Math.sin(cycle)) * 0.06 : Math.sin(t * 3) * 0.015;
-        torsoRef.current.position.y = 0.95 + bob;
-        torsoRef.current.rotation.y = isMoving ? Math.sin(cycle) * 0.08 : 0;
-        torsoRef.current.rotation.x = 0;
+      // Gait parameters scaled by speed & direction
+      const strideAmp = THREE.MathUtils.clamp(0.45 + absSpeed * 0.55, 0.45, 1.0) * blend;
+      // Lean forward when running forward, stay upright/slightly braced when backpedaling
+      const targetLean = dir > 0 ? (0.1 + absSpeed * 0.18) * blend : -0.06 * blend;
+
+      // --- 1. Pelvis (Flight phase bounce, lateral sway, pelvic yaw) ---
+      if (pelvisRef.current) {
+        // Double-frequency vertical bounce: lowest at mid-stance, highest in flight phase
+        const flightBounce = Math.abs(Math.sin(cycle)) * (0.06 + absSpeed * 0.06) * blend;
+        const stanceDrop = -0.03 * blend;
+        pelvisRef.current.position.y = 0.94 + stanceDrop + flightBounce + idleBreath * 0.008 * (1 - blend);
+        pelvisRef.current.position.z = 0;
+        pelvisRef.current.rotation.x = targetLean;
+        pelvisRef.current.rotation.y = Math.sin(cycle) * 0.11 * blend;
+        pelvisRef.current.rotation.z = -Math.sin(cycle) * 0.045 * blend;
       }
 
-      // Handbag subtle sway for female
+      // --- 2. Spine & Chest (Counter-rotation against pelvis + breathing) ---
+      if (spineRef.current) {
+        spineRef.current.rotation.y = -Math.sin(cycle) * 0.16 * blend;
+        spineRef.current.rotation.x = targetLean * 0.25 + idleBreath * 0.015 * (1 - blend);
+      }
+
+      if (headRef.current) {
+        // Head stabilizes forward against torso lean
+        headRef.current.rotation.x = -targetLean * 0.85;
+        headRef.current.rotation.y = Math.sin(cycle) * 0.04 * blend;
+      }
+
+      // --- 3. Realistic Human Running Legs (Right-Hand Rule: -X = Forward, +X = Back) ---
+      const lPhase = Math.sin(cycle); // +1 = left leg driving forward, -1 = pushing back
+      const rPhase = -lPhase;
+
+      // Left Leg
+      if (leftThighRef.current && leftKneeRef.current && leftAnkleRef.current) {
+        // Thigh swings forward (-X) during drive, backward (+X) during push-off
+        const thighSwing = lPhase > 0 ? -lPhase * 0.92 * strideAmp : -lPhase * 0.65 * strideAmp;
+        leftThighRef.current.rotation.x = thighSwing;
+
+        // Knee bends (+X) deeply during heel-kick recovery (when lPhase < 0 or transitioning forward),
+        // and extends slightly before foot strike
+        const recoveryCurl = Math.max(0, -Math.cos(cycle)) * 1.45 * blend;
+        const stanceBend = 0.22 * blend;
+        leftKneeRef.current.rotation.x = stanceBend + recoveryCurl;
+
+        // Ankle: plantarflexion (+X) on push-off, dorsiflexion (-X) on swing
+        leftAnkleRef.current.rotation.x = (lPhase > 0 ? -0.22 : 0.28) * blend;
+      }
+
+      // Right Leg
+      if (rightThighRef.current && rightKneeRef.current && rightAnkleRef.current) {
+        const thighSwing = rPhase > 0 ? -rPhase * 0.92 * strideAmp : -rPhase * 0.65 * strideAmp;
+        rightThighRef.current.rotation.x = thighSwing;
+
+        const recoveryCurl = Math.max(0, Math.cos(cycle)) * 1.45 * blend;
+        const stanceBend = 0.22 * blend;
+        rightKneeRef.current.rotation.x = stanceBend + recoveryCurl;
+
+        rightAnkleRef.current.rotation.x = (rPhase > 0 ? -0.22 : 0.28) * blend;
+      }
+
+      // --- 4. Contralateral Running Arms (Opposing legs, bent ~90° at elbow) ---
+      if (leftShoulderRef.current && leftElbowRef.current) {
+        // Left arm swings forward (-X) when Right leg drives forward (rPhase > 0)
+        const runArmX = -rPhase * 0.95 * strideAmp;
+        const idleArmX = isFemale ? 0.06 : 0.04;
+        leftShoulderRef.current.rotation.x = THREE.MathUtils.lerp(idleArmX, runArmX, blend);
+        leftShoulderRef.current.rotation.z = THREE.MathUtils.lerp(-0.08, -0.14, blend);
+        leftShoulderRef.current.rotation.y = 0;
+
+        // Elbow bends forward (-X)
+        const runElbowX = -1.42 - Math.max(0, rPhase) * 0.35 * blend;
+        const idleElbowX = isFemale ? -0.18 : -0.15;
+        leftElbowRef.current.rotation.x = THREE.MathUtils.lerp(idleElbowX, runElbowX, blend);
+      }
+
+      if (rightShoulderRef.current && rightElbowRef.current) {
+        const runArmX = -lPhase * 0.95 * strideAmp;
+        const idleArmX = isFemale ? -0.08 : -0.58; // Male holds phone when idle
+        const idleArmY = isFemale ? 0 : -0.22;
+        const idleArmZ = isFemale ? 0.08 : 0.28;
+
+        rightShoulderRef.current.rotation.x = THREE.MathUtils.lerp(idleArmX, runArmX, blend);
+        rightShoulderRef.current.rotation.y = THREE.MathUtils.lerp(idleArmY, 0, blend);
+        rightShoulderRef.current.rotation.z = THREE.MathUtils.lerp(idleArmZ, 0.14, blend);
+
+        const runElbowX = -1.42 - Math.max(0, lPhase) * 0.35 * blend;
+        const idleElbowX = isFemale ? -0.16 : -1.75; // Male elbow bent to ear when idle
+        rightElbowRef.current.rotation.x = THREE.MathUtils.lerp(idleElbowX, runElbowX, blend);
+      }
+
+      // --- 5. Secondary Cloth & Hair Dynamics ---
+      if (coatTailRef.current) {
+        coatTailRef.current.rotation.x = (dir > 0 ? 0.32 : -0.15) * blend + Math.sin(cycle * 2) * 0.12 * blend;
+      }
+      if (hairBackRef.current) {
+        hairBackRef.current.rotation.x = 0.22 * blend + Math.abs(Math.sin(cycle)) * 0.1 * blend;
+      }
       if (handbagRef.current) {
-        handbagRef.current.rotation.x = Math.sin(cycle) * 0.25;
+        handbagRef.current.rotation.x = 0.25 * blend + Math.sin(cycle) * 0.25 * blend;
+      }
+    } else if (pose === 'standing') {
+      // Relaxed standing in interior
+      if (pelvisRef.current) {
+        pelvisRef.current.position.set(0, 0.94 + Math.sin(t * 2.0) * 0.008, 0);
+        pelvisRef.current.rotation.set(0, 0, 0);
+      }
+      if (spineRef.current) spineRef.current.rotation.set(Math.sin(t * 2.0) * 0.015, 0, 0);
+      if (headRef.current) headRef.current.rotation.set(0, Math.sin(t * 0.7) * 0.05, 0);
+      if (leftThighRef.current) leftThighRef.current.rotation.set(0, 0, 0);
+      if (rightThighRef.current) rightThighRef.current.rotation.set(0, 0, 0);
+      if (leftKneeRef.current) leftKneeRef.current.rotation.set(0, 0, 0);
+      if (rightKneeRef.current) rightKneeRef.current.rotation.set(0, 0, 0);
+      if (leftAnkleRef.current) leftAnkleRef.current.rotation.set(0, 0, 0);
+      if (rightAnkleRef.current) rightAnkleRef.current.rotation.set(0, 0, 0);
+
+      if (!isFemale) {
+        if (rightShoulderRef.current && rightElbowRef.current) {
+          rightShoulderRef.current.rotation.set(-0.58, -0.22, 0.28);
+          rightElbowRef.current.rotation.set(-1.75, 0, 0);
+        }
+        if (leftShoulderRef.current && leftElbowRef.current) {
+          leftShoulderRef.current.rotation.set(0.04, 0, -0.08);
+          leftElbowRef.current.rotation.set(-0.15, 0, 0);
+        }
+      } else {
+        if (leftShoulderRef.current && leftElbowRef.current) {
+          leftShoulderRef.current.rotation.set(0.06, 0, -0.08);
+          leftElbowRef.current.rotation.set(-0.18, 0, 0);
+        }
+        if (rightShoulderRef.current && rightElbowRef.current) {
+          rightShoulderRef.current.rotation.set(-0.08, 0, 0.08);
+          rightElbowRef.current.rotation.set(-0.16, 0, 0);
+        }
       }
     } else if (pose === 'biking') {
-      // Biking posture: leaned forward, hands on handlebars, pedaling legs
-      const pedalSpeed = Math.abs(speed) * 60;
-      walkCycle.current += delta * Math.max(pedalSpeed, isMoving ? 4.0 : 0);
-      const cycle = walkCycle.current;
-
-      if (torsoRef.current) {
-        torsoRef.current.position.y = 0.74;
-        torsoRef.current.rotation.x = 0.38; // leaning forward
+      if (pelvisRef.current) {
+        pelvisRef.current.position.set(0, 0.68, 0);
+        pelvisRef.current.rotation.set(0.42, steeringAngle * 0.08, -steeringAngle * 0.32);
       }
-      if (leftArmRef.current && rightArmRef.current) {
-        leftArmRef.current.rotation.set(-0.72, 0.15, 0);
-        rightArmRef.current.rotation.set(-0.72, -0.15, 0);
+      if (spineRef.current) spineRef.current.rotation.set(0.15, steeringAngle * 0.12, -steeringAngle * 0.18);
+      if (headRef.current) headRef.current.rotation.set(-0.48, steeringAngle * 0.18, -steeringAngle * 0.12);
+      if (leftShoulderRef.current && rightShoulderRef.current) {
+        leftShoulderRef.current.rotation.set(-0.78, 0.12 - steeringAngle * 0.18, -0.08);
+        rightShoulderRef.current.rotation.set(-0.78, -0.12 - steeringAngle * 0.18, 0.08);
       }
-      if (leftLegRef.current && rightLegRef.current) {
-        leftLegRef.current.rotation.x = 0.45 + Math.sin(cycle) * 0.5;
-        rightLegRef.current.rotation.x = 0.45 - Math.sin(cycle) * 0.5;
+      if (leftElbowRef.current && rightElbowRef.current) {
+        leftElbowRef.current.rotation.set(-0.35, steeringAngle * 0.12, 0);
+        rightElbowRef.current.rotation.set(-0.35, steeringAngle * 0.12, 0);
       }
-      if (handbagRef.current) {
-        handbagRef.current.visible = false; // tuck bag while biking
+      const pedalCycle = t * (Math.abs(speed) > 0.01 ? speed * 14 : 0);
+      if (leftThighRef.current && rightThighRef.current) {
+        leftThighRef.current.rotation.x = -0.65 + Math.sin(pedalCycle) * 0.35;
+        rightThighRef.current.rotation.x = -0.65 - Math.sin(pedalCycle) * 0.35;
+      }
+      if (leftKneeRef.current && rightKneeRef.current) {
+        leftKneeRef.current.rotation.x = 1.05 - Math.sin(pedalCycle) * 0.35;
+        rightKneeRef.current.rotation.x = 1.05 + Math.sin(pedalCycle) * 0.35;
       }
     } else if (pose === 'driving') {
-      // Seated in cockpit
-      if (torsoRef.current) {
-        torsoRef.current.position.y = 0.45;
-        torsoRef.current.position.z = -0.15;
-        torsoRef.current.rotation.x = -0.1;
+      if (pelvisRef.current) {
+        pelvisRef.current.position.set(0, 0.38, -0.1);
+        pelvisRef.current.rotation.set(-0.12, 0, 0);
       }
-      if (leftArmRef.current && rightArmRef.current) {
-        leftArmRef.current.rotation.set(-0.55, 0, 0);
-        rightArmRef.current.rotation.set(-0.55, 0, 0);
+      if (spineRef.current) spineRef.current.rotation.set(0, steeringAngle * 0.08, 0);
+      if (headRef.current) headRef.current.rotation.set(0.1, steeringAngle * 0.16, 0);
+      if (leftThighRef.current && rightThighRef.current) {
+        leftThighRef.current.rotation.x = -1.15;
+        rightThighRef.current.rotation.x = -1.15;
       }
-      if (leftLegRef.current && rightLegRef.current) {
-        leftLegRef.current.rotation.set(-1.1, 0, 0);
-        rightLegRef.current.rotation.set(-1.1, 0, 0);
+      if (leftKneeRef.current && rightKneeRef.current) {
+        leftKneeRef.current.rotation.x = 1.25;
+        rightKneeRef.current.rotation.x = 1.25;
       }
-      if (handbagRef.current) {
-        handbagRef.current.visible = false;
+      if (leftShoulderRef.current && rightShoulderRef.current) {
+        leftShoulderRef.current.rotation.set(-0.55, 0.2 - steeringAngle * 0.24, 0);
+        rightShoulderRef.current.rotation.set(-0.55, -0.2 - steeringAngle * 0.24, 0);
       }
-    } else {
-      // Standing idle pose
-      if (torsoRef.current) {
-        torsoRef.current.position.y = 0.95 + Math.sin(t * 2.5) * 0.015;
-        torsoRef.current.rotation.set(0, 0, 0);
-      }
-
-      if (isFemale) {
-        // Female standing pose (Image 2): chic stance, left hand carrying white handbag, right hand relaxed/tucked
-        if (leftArmRef.current) {
-          leftArmRef.current.rotation.set(0.08, 0, 0.06);
-        }
-        if (rightArmRef.current) {
-          rightArmRef.current.rotation.set(-0.25, 0.2, -0.12); // relaxed near coat pocket
-        }
-        if (handbagRef.current) {
-          handbagRef.current.visible = true;
-          handbagRef.current.rotation.z = Math.sin(t * 2.5) * 0.03;
-        }
-      } else {
-        // Male standing pose (Image 1): casual stance with right hand holding smartphone to ear!
-        if (rightArmRef.current) {
-          rightArmRef.current.rotation.set(1.45, -0.42, 0.25);
-        }
-        if (leftArmRef.current) {
-          leftArmRef.current.rotation.set(0.1, 0, -0.08);
-        }
-      }
-
-      if (leftLegRef.current && rightLegRef.current) {
-        leftLegRef.current.rotation.set(0, 0, 0);
-        rightLegRef.current.rotation.set(0, 0, 0);
+      if (leftElbowRef.current && rightElbowRef.current) {
+        leftElbowRef.current.rotation.set(-0.45, steeringAngle * 0.12, 0);
+        rightElbowRef.current.rotation.set(-0.45, steeringAngle * 0.12, 0);
       }
     }
   });
 
+  const legMat = isFemale ? mats.femaleDenim : mats.maleChinos;
+  const armMat = isFemale ? mats.femaleCoat : mats.maleSweatshirt;
+  const shoeMat = isFemale ? mats.femaleBoot : mats.shoeWhite;
+
   return (
-    <group>
-      {/* Torso & Upper Body */}
-      <group ref={torsoRef} position={[0, 0.95, 0]}>
-        {/* MALE MODEL (Image 1: Dusty Mauve Oversized Sweatshirt) */}
-        {!isFemale && (
-          <group>
-            {/* Oversized Sweatshirt Main Torso */}
-            <mesh castShadow position={[0, 0.36, 0]}>
-              <boxGeometry args={[0.56, 0.68, 0.34]} />
-              <meshStandardMaterial color={maleSweatshirtColor} roughness={0.7} />
-            </mesh>
+    <group ref={rootRef}>
+      {/* ================= PELVIS / HIPS ================= */}
+      <group ref={pelvisRef} position={[0, 0.94, 0]}>
+        <mesh geometry={geo.pelvisGeo} material={legMat} castShadow receiveShadow />
 
-            {/* Ribbed Hem Bottom Band */}
-            <mesh position={[0, 0.01, 0]}>
-              <boxGeometry args={[0.52, 0.08, 0.32]} />
-              <meshStandardMaterial color={maleRibbingColor} roughness={0.8} />
-            </mesh>
+        {/* ================= SPINE & UPPER TORSO ================= */}
+        <group ref={spineRef} position={[0, 0.08, 0]}>
+          <group ref={chestRef}>
+            {/* Male Crewneck Sweatshirt Torso */}
+            {!isFemale && (
+              <group>
+                <mesh geometry={geo.torsoGeo} material={mats.maleSweatshirt} castShadow receiveShadow />
+                {/* Ribbed Crew Collar */}
+                <mesh position={[0, 0.495, 0.01]} rotation={[Math.PI / 2, 0, 0]} material={mats.maleSweatshirt}>
+                  <torusGeometry args={[0.075, 0.018, 10, 24]} />
+                </mesh>
+                {/* Ribbed Waist Hem */}
+                <mesh position={[0, 0.025, 0]} scale={[1.14, 1, 0.78]} rotation={[Math.PI / 2, 0, 0]} material={mats.maleSweatshirt}>
+                  <torusGeometry args={[0.155, 0.022, 10, 24]} />
+                </mesh>
+                {/* Cargo Sleeve Pocket Detail */}
+                <mesh position={[-0.225, 0.34, 0.02]} rotation={[0, 0, 0.1]} material={mats.maleSweatshirt} castShadow>
+                  <boxGeometry args={[0.03, 0.09, 0.07]} />
+                </mesh>
+              </group>
+            )}
 
-            {/* Ribbed Crewneck Collar */}
-            <mesh position={[0, 0.71, 0.02]}>
-              <cylinderGeometry args={[0.13, 0.15, 0.06, 16]} />
-              <meshStandardMaterial color={maleRibbingColor} />
-            </mesh>
+            {/* Female Tailored Trench Coat & Turtleneck */}
+            {isFemale && (
+              <group>
+                {/* Inner Dark Turtleneck */}
+                <mesh geometry={geo.torsoGeo} material={mats.femaleTurtleneck} castShadow />
+                {/* Turtleneck Collar */}
+                <mesh position={[0, 0.52, 0.01]} material={mats.femaleTurtleneck}>
+                  <cylinderGeometry args={[0.056, 0.062, 0.07, 18]} />
+                </mesh>
 
-            {/* Utility Flap Pocket on Left Chest/Torso */}
-            <mesh position={[-0.16, 0.38, 0.18]}>
-              <boxGeometry args={[0.12, 0.14, 0.02]} />
-              <meshStandardMaterial color={maleRibbingColor} />
-            </mesh>
-            {/* Pocket Flap */}
-            <mesh position={[-0.16, 0.46, 0.19]}>
-              <boxGeometry args={[0.13, 0.03, 0.025]} />
-              <meshStandardMaterial color={maleSweatshirtColor} />
-            </mesh>
-          </group>
-        )}
+                {/* Open Camel Wool Trench Coat (Left & Right Tailored Panels) */}
+                <mesh position={[0, 0.24, -0.02]} scale={[1.14, 1.02, 0.84]} material={mats.femaleCoat} castShadow>
+                  <cylinderGeometry args={[0.165, 0.145, 0.46, 20, 1, false, Math.PI * 0.16, Math.PI * 1.68]} />
+                </mesh>
 
-        {/* FEMALE MODEL (Image 2: Camel Trench Coat over Navy Turtleneck) */}
-        {isFemale && (
-          <group>
-            {/* Inner Dark Navy/Charcoal Turtleneck */}
-            <mesh position={[0, 0.42, 0.02]}>
-              <boxGeometry args={[0.34, 0.62, 0.24]} />
-              <meshStandardMaterial color={femaleTurtleneckColor} roughness={0.6} />
-            </mesh>
-            {/* High Turtleneck Collar */}
-            <mesh position={[0, 0.74, 0.02]}>
-              <cylinderGeometry args={[0.11, 0.12, 0.12, 16]} />
-              <meshStandardMaterial color={femaleTurtleneckColor} />
-            </mesh>
+                {/* Sculpted Trench Lapels */}
+                {[-1, 1].map((sx) => (
+                  <mesh
+                    key={sx}
+                    position={[sx * 0.095, 0.36, 0.115]}
+                    rotation={[0.08, sx * 0.25, -sx * 0.12]}
+                    material={mats.femaleCoat}
+                    castShadow
+                  >
+                    <boxGeometry args={[0.075, 0.24, 0.02]} />
+                  </mesh>
+                ))}
 
-            {/* Camel Trench Coat Outer Body */}
-            <mesh castShadow position={[0, 0.34, -0.02]}>
-              <boxGeometry args={[0.52, 0.7, 0.32]} />
-              <meshStandardMaterial color={femaleCoatColor} roughness={0.6} />
-            </mesh>
+                {/* Waist Belt & Gold Buckle */}
+                <mesh position={[0, 0.13, 0]} scale={[1.14, 1, 0.82]} rotation={[Math.PI / 2, 0, 0]} material={mats.femaleCoat}>
+                  <torusGeometry args={[0.132, 0.016, 8, 24]} />
+                </mesh>
+                <mesh position={[0, 0.13, 0.12]} material={mats.goldAccent}>
+                  <boxGeometry args={[0.052, 0.042, 0.018]} />
+                </mesh>
+              </group>
+            )}
 
-            {/* Coat Long Lapels (Left & Right) */}
-            <mesh position={[-0.16, 0.42, 0.16]} rotation={[0, 0.15, -0.08]}>
-              <boxGeometry args={[0.11, 0.45, 0.02]} />
-              <meshStandardMaterial color={femaleCoatColor} />
-            </mesh>
-            <mesh position={[0.16, 0.42, 0.16]} rotation={[0, -0.15, 0.08]}>
-              <boxGeometry args={[0.11, 0.45, 0.02]} />
-              <meshStandardMaterial color={femaleCoatColor} />
-            </mesh>
+            {/* Female Flowing Trench Coat Skirt */}
+            {isFemale && (
+              <group ref={coatTailRef} position={[0, 0.06, -0.01]}>
+                <mesh position={[0, -0.22, 0]} scale={[1.16, 1, 0.86]} material={mats.femaleCoat} castShadow>
+                  <cylinderGeometry args={[0.148, 0.195, 0.44, 20, 1, true, Math.PI * 0.15, Math.PI * 1.7]} />
+                </mesh>
+              </group>
+            )}
 
-            {/* Knee-Length Coat Skirt Extends Down past waist */}
-            <mesh position={[0, -0.15, -0.01]} castShadow>
-              <boxGeometry args={[0.54, 0.48, 0.34]} />
-              <meshStandardMaterial color={femaleCoatColor} roughness={0.6} />
-            </mesh>
-
-            {/* Coat Belt with Brass Buckle */}
-            <mesh position={[0, 0.06, 0.02]}>
-              <boxGeometry args={[0.53, 0.06, 0.33]} />
-              <meshStandardMaterial color={femaleCoatColor} />
-            </mesh>
-            <mesh position={[0, 0.06, 0.18]}>
-              <boxGeometry args={[0.07, 0.06, 0.02]} />
-              <meshStandardMaterial color="#d97706" metalness={0.8} />
-            </mesh>
-          </group>
-        )}
-
-        {/* HEAD ASSEMBLY */}
-        <group ref={headRef} position={[0, 0.82, 0]}>
-          {/* Face Mesh */}
-          <mesh castShadow>
-            <boxGeometry args={[0.26, 0.28, 0.26]} />
-            <meshStandardMaterial
-              color={isFemale ? femaleSkinTone : maleSkinTone}
-              roughness={0.6}
-            />
-          </mesh>
-
-          {/* Facial Features (Eyes & Brows) */}
-          <mesh position={[-0.06, 0.02, 0.135]}>
-            <boxGeometry args={[0.035, 0.025, 0.01]} />
-            <meshBasicMaterial color="#1e293b" />
-          </mesh>
-          <mesh position={[0.06, 0.02, 0.135]}>
-            <boxGeometry args={[0.035, 0.025, 0.01]} />
-            <meshBasicMaterial color="#1e293b" />
-          </mesh>
-
-          {/* MALE HAIRSTYLE (Image 1: Short Dark Textured Crop) */}
-          {!isFemale && (
-            <group position={[0, 0.08, 0]}>
-              {/* Hair Top */}
-              <mesh position={[0, 0.08, -0.02]} castShadow>
-                <boxGeometry args={[0.28, 0.14, 0.28]} />
-                <meshStandardMaterial color={maleHairColor} roughness={0.6} />
+            {/* ================= ANATOMICAL HEAD & FACE ================= */}
+            <group ref={headRef} position={[0, 0.51, 0.015]}>
+              {/* Neck */}
+              <mesh position={[0, 0.045, 0]} material={mats.skin} castShadow>
+                <cylinderGeometry args={[0.048, 0.056, 0.11, 16]} />
               </mesh>
-              {/* Fringe / Front Texture */}
-              <mesh position={[0, 0.09, 0.1]}>
-                <boxGeometry args={[0.24, 0.07, 0.08]} />
-                <meshStandardMaterial color={maleHairColor} />
-              </mesh>
-              {/* Tapered Back & Sides */}
-              <mesh position={[0, 0.01, -0.12]}>
-                <boxGeometry args={[0.27, 0.12, 0.06]} />
-                <meshStandardMaterial color={maleHairColor} />
-              </mesh>
+
+              {/* Head Cranium + Jawline */}
+              <group position={[0, 0.185, 0.01]}>
+                {/* Upper Cranium */}
+                <mesh scale={[0.92, 1.06, 0.98]} material={mats.skin} castShadow>
+                  <sphereGeometry args={[0.115, 24, 24]} />
+                </mesh>
+                {/* Sculpted Lower Jaw & Chin */}
+                <mesh position={[0, -0.055, 0.018]} scale={[0.78, 0.85, 0.88]} material={mats.skin} castShadow>
+                  <sphereGeometry args={[0.088, 20, 20]} />
+                </mesh>
+
+                {/* Ears */}
+                {[-1, 1].map((sx) => (
+                  <mesh key={sx} position={[sx * 0.104, -0.01, -0.005]} scale={[0.45, 0.85, 0.6]} material={mats.skin}>
+                    <sphereGeometry args={[0.028, 12, 12]} />
+                  </mesh>
+                ))}
+
+                {/* Nose */}
+                <mesh position={[0, -0.012, 0.106]} rotation={[-0.25, 0, 0]} material={mats.skin}>
+                  <coneGeometry args={[0.016, 0.045, 10]} />
+                </mesh>
+
+                {/* Eyes (Sclera + Iris) & Eyebrows */}
+                {[-1, 1].map((sx) => (
+                  <group key={sx} position={[sx * 0.04, 0.015, 0.095]}>
+                    {/* Sclera */}
+                    <mesh scale={[1.1, 0.78, 0.6]} material={mats.eyeWhite}>
+                      <sphereGeometry args={[0.016, 12, 12]} />
+                    </mesh>
+                    {/* Iris */}
+                    <mesh position={[0, 0, 0.007]} scale={[0.95, 0.95, 0.6]} material={mats.iris}>
+                      <sphereGeometry args={[0.009, 10, 10]} />
+                    </mesh>
+                    {/* Eyebrow */}
+                    <mesh position={[0, 0.022, 0.004]} rotation={[0, sx * -0.1, sx * -0.06]} material={mats.hair}>
+                      <boxGeometry args={[0.032, 0.007, 0.008]} />
+                    </mesh>
+                  </group>
+                ))}
+
+                {/* Lips / Mouth */}
+                <mesh position={[0, -0.052, 0.092]} scale={[1.25, 0.5, 0.6]} material={mats.lip}>
+                  <sphereGeometry args={[0.016, 12, 12]} />
+                </mesh>
+
+                {/* Hair Styles */}
+                {!isFemale ? (
+                  /* Male Short Styled Hair (Image 1) */
+                  <group>
+                    <mesh position={[0, 0.042, -0.012]} scale={[0.98, 0.92, 1.02]} material={mats.hair} castShadow>
+                      <sphereGeometry args={[0.118, 22, 22, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
+                    </mesh>
+                    {/* Front Volume Sweep */}
+                    <mesh position={[0.01, 0.088, 0.055]} rotation={[0.35, 0.1, -0.1]} scale={[1.1, 0.55, 0.8]} material={mats.hair}>
+                      <sphereGeometry args={[0.065, 16, 16]} />
+                    </mesh>
+                  </group>
+                ) : (
+                  /* Female Shoulder-Length Hair with Bangs (Image 2) */
+                  <group>
+                    <mesh position={[0, 0.038, -0.015]} scale={[1.02, 0.95, 1.05]} material={mats.hair} castShadow>
+                      <sphereGeometry args={[0.122, 22, 22, 0, Math.PI * 2, 0, Math.PI * 0.68]} />
+                    </mesh>
+                    {/* Forehead Bangs / Fringe */}
+                    <mesh position={[0, 0.065, 0.082]} rotation={[0.45, 0, 0]} scale={[1.35, 0.65, 0.5]} material={mats.hair}>
+                      <sphereGeometry args={[0.062, 16, 16]} />
+                    </mesh>
+                    {/* Flowing Back & Side Hair Strands */}
+                    <group ref={hairBackRef} position={[0, 0.01, -0.04]}>
+                      <mesh position={[0, -0.11, -0.055]} scale={[1.2, 1, 0.55]} material={mats.hair} castShadow>
+                        <capsuleGeometry args={[0.085, 0.16, 8, 16]} />
+                      </mesh>
+                      {[-1, 1].map((sx) => (
+                        <mesh key={sx} position={[sx * 0.095, -0.09, 0.01]} rotation={[0.05, 0, sx * 0.08]} material={mats.hair} castShadow>
+                          <capsuleGeometry args={[0.032, 0.16, 6, 12]} />
+                        </mesh>
+                      ))}
+                    </group>
+                  </group>
+                )}
+              </group>
             </group>
-          )}
 
-          {/* FEMALE HAIRSTYLE (Image 2: Medium Chocolate Brown Hair with Bangs) */}
-          {isFemale && (
-            <group position={[0, 0.06, 0]}>
-              {/* Hair Cap Top */}
-              <mesh position={[0, 0.1, -0.01]} castShadow>
-                <boxGeometry args={[0.29, 0.14, 0.29]} />
-                <meshStandardMaterial color={femaleHairColor} roughness={0.5} />
+            {/* ================= LEFT ARM (Shoulder -> Elbow -> Hand) ================= */}
+            <group ref={leftShoulderRef} position={[isFemale ? -0.20 : -0.23, 0.42, 0]}>
+              {/* Shoulder Deltoid Cap */}
+              <mesh material={armMat} castShadow>
+                <sphereGeometry args={[0.062, 16, 16]} />
               </mesh>
-              {/* Front Straight Bangs / Fringe */}
-              <mesh position={[0, 0.08, 0.13]}>
-                <boxGeometry args={[0.24, 0.08, 0.04]} />
-                <meshStandardMaterial color={femaleHairColor} />
-              </mesh>
-              {/* Side Locks Falling past shoulders */}
-              <mesh position={[-0.14, -0.14, 0.02]}>
-                <boxGeometry args={[0.05, 0.38, 0.22]} />
-                <meshStandardMaterial color={femaleHairColor} />
-              </mesh>
-              <mesh position={[0.14, -0.14, 0.02]}>
-                <boxGeometry args={[0.05, 0.38, 0.22]} />
-                <meshStandardMaterial color={femaleHairColor} />
-              </mesh>
-              {/* Back Hair Length */}
-              <mesh position={[0, -0.16, -0.12]} castShadow>
-                <boxGeometry args={[0.28, 0.42, 0.08]} />
-                <meshStandardMaterial color={femaleHairColor} roughness={0.5} />
-              </mesh>
+              <mesh geometry={geo.upperArmGeo} material={armMat} castShadow />
+
+              {/* Elbow Joint */}
+              <group ref={leftElbowRef} position={[0, -0.29, 0]}>
+                <mesh material={armMat} castShadow>
+                  <sphereGeometry args={[0.048, 14, 14]} />
+                </mesh>
+                <mesh geometry={geo.forearmGeo} material={armMat} castShadow />
+
+                {/* Wrist & Sculpted Hand */}
+                <group position={[0, -0.26, 0]}>
+                  <mesh position={[0, -0.03, 0.005]} scale={[0.75, 1.15, 0.55]} material={mats.skin} castShadow>
+                    <sphereGeometry args={[0.042, 14, 14]} />
+                  </mesh>
+                  {/* Thumb */}
+                  <mesh position={[0.025, -0.025, 0.022]} rotation={[0.4, 0, -0.4]} material={mats.skin}>
+                    <capsuleGeometry args={[0.011, 0.025, 6, 8]} />
+                  </mesh>
+
+                  {/* Female White Structured Handbag */}
+                  {isFemale && (
+                    <group ref={handbagRef} position={[-0.03, -0.10, 0.03]}>
+                      <mesh castShadow material={mats.shoeWhite}>
+                        <boxGeometry args={[0.09, 0.14, 0.16]} />
+                      </mesh>
+                      <mesh position={[0, 0.09, 0]} rotation={[0, Math.PI / 2, 0]} material={mats.shoeWhite}>
+                        <torusGeometry args={[0.045, 0.008, 8, 16, Math.PI]} />
+                      </mesh>
+                      <mesh position={[-0.046, 0.02, 0]} material={mats.goldAccent}>
+                        <boxGeometry args={[0.008, 0.025, 0.03]} />
+                      </mesh>
+                    </group>
+                  )}
+                </group>
+              </group>
             </group>
-          )}
+
+            {/* ================= RIGHT ARM (Shoulder -> Elbow -> Hand) ================= */}
+            <group ref={rightShoulderRef} position={[isFemale ? 0.20 : 0.23, 0.42, 0]}>
+              <mesh material={armMat} castShadow>
+                <sphereGeometry args={[0.062, 16, 16]} />
+              </mesh>
+              <mesh geometry={geo.upperArmGeo} material={armMat} castShadow />
+
+              {/* Elbow Joint */}
+              <group ref={rightElbowRef} position={[0, -0.29, 0]}>
+                <mesh material={armMat} castShadow>
+                  <sphereGeometry args={[0.048, 14, 14]} />
+                </mesh>
+                <mesh geometry={geo.forearmGeo} material={armMat} castShadow />
+
+                {/* Wrist & Sculpted Hand */}
+                <group position={[0, -0.26, 0]}>
+                  <mesh position={[0, -0.03, 0.005]} scale={[0.75, 1.15, 0.55]} material={mats.skin} castShadow>
+                    <sphereGeometry args={[0.042, 14, 14]} />
+                  </mesh>
+                  <mesh position={[-0.025, -0.025, 0.022]} rotation={[0.4, 0, 0.4]} material={mats.skin}>
+                    <capsuleGeometry args={[0.011, 0.025, 6, 8]} />
+                  </mesh>
+
+                  {/* Male Smartphone (Image 1) */}
+                  {!isFemale && (
+                    <mesh position={[0.01, -0.04, 0.03]} rotation={[0.2, 0, 0]} material={mats.darkTrim}>
+                      <boxGeometry args={[0.014, 0.115, 0.062]} />
+                    </mesh>
+                  )}
+                </group>
+              </group>
+            </group>
+          </group>
         </group>
 
-        {/* LEFT ARM */}
-        <group ref={leftArmRef} position={[isFemale ? -0.32 : -0.36, 0.58, 0]}>
-          {/* Sleeve */}
-          <mesh position={[0, -0.24, 0]} castShadow>
-            <boxGeometry
-              args={[
-                isFemale ? 0.13 : 0.16, // Male has relaxed oversized sleeve
-                0.52,
-                isFemale ? 0.14 : 0.16,
-              ]}
-            />
-            <meshStandardMaterial
-              color={isFemale ? femaleCoatColor : maleSweatshirtColor}
-              roughness={0.6}
-            />
+        {/* ================= LEFT LEG (Hip -> Thigh -> Knee -> Shin -> Ankle -> Shoe) ================= */}
+        <group ref={leftThighRef} position={[-0.105, -0.06, 0]}>
+          <mesh material={legMat} castShadow>
+            <sphereGeometry args={[0.092, 16, 16]} />
           </mesh>
+          <mesh geometry={geo.thighGeo} material={legMat} castShadow receiveShadow />
 
-          {/* Left Hand */}
-          <mesh position={[0, -0.53, 0]}>
-            <boxGeometry args={[0.08, 0.1, 0.08]} />
-            <meshStandardMaterial
-              color={isFemale ? femaleSkinTone : maleSkinTone}
-            />
-          </mesh>
+          {/* Knee Joint */}
+          <group ref={leftKneeRef} position={[0, -0.43, 0]}>
+            <mesh material={legMat} castShadow>
+              <sphereGeometry args={[0.064, 16, 16]} />
+            </mesh>
+            <mesh geometry={geo.shinGeo} material={legMat} castShadow receiveShadow />
 
-          {/* FEMALE CHIC WHITE HANDBAG / TOTE (Image 2) */}
-          {isFemale && (
-            <group ref={handbagRef} position={[0, -0.68, 0.06]}>
-              {/* Bag Body (White leather structured tote) */}
-              <mesh castShadow>
-                <boxGeometry args={[0.18, 0.22, 0.14]} />
-                <meshStandardMaterial color="#ffffff" roughness={0.3} metalness={0.05} />
+            {/* Ankle & Sculpted Shoe */}
+            <group ref={leftAnkleRef} position={[0, -0.40, 0]}>
+              <mesh material={shoeMat} castShadow>
+                <sphereGeometry args={[0.048, 12, 12]} />
               </mesh>
-              {/* Bag Flap Closure */}
-              <mesh position={[0, 0.04, 0.08]} rotation={[0.2, 0, 0]}>
-                <boxGeometry args={[0.16, 0.12, 0.02]} />
-                <meshStandardMaterial color="#f1f5f9" />
-              </mesh>
-              {/* Gold Clasp / Ring */}
-              <mesh position={[0, 0.01, 0.09]}>
-                <torusGeometry args={[0.02, 0.005, 8, 16]} />
-                <meshStandardMaterial color="#f59e0b" metalness={0.9} />
-              </mesh>
-              {/* Bag Top Handle */}
-              <mesh position={[0, 0.16, 0]}>
-                <torusGeometry args={[0.06, 0.012, 8, 16, Math.PI]} />
-                <meshStandardMaterial color="#ffffff" />
+              <mesh position={[0, -0.02, 0.04]} geometry={geo.shoeGeo} material={shoeMat} castShadow receiveShadow />
+              {/* Shoe Outsole */}
+              <mesh position={[0, -0.056, 0.042]} material={mats.sole}>
+                <boxGeometry args={[0.105, 0.022, 0.25]} />
               </mesh>
             </group>
-          )}
+          </group>
         </group>
 
-        {/* RIGHT ARM */}
-        <group ref={rightArmRef} position={[isFemale ? 0.32 : 0.36, 0.58, 0]}>
-          {/* Sleeve */}
-          <mesh position={[0, -0.24, 0]} castShadow>
-            <boxGeometry
-              args={[
-                isFemale ? 0.13 : 0.16,
-                0.52,
-                isFemale ? 0.14 : 0.16,
-              ]}
-            />
-            <meshStandardMaterial
-              color={isFemale ? femaleCoatColor : maleSweatshirtColor}
-              roughness={0.6}
-            />
+        {/* ================= RIGHT LEG (Hip -> Thigh -> Knee -> Shin -> Ankle -> Shoe) ================= */}
+        <group ref={rightThighRef} position={[0.105, -0.06, 0]}>
+          <mesh material={legMat} castShadow>
+            <sphereGeometry args={[0.092, 16, 16]} />
           </mesh>
+          <mesh geometry={geo.thighGeo} material={legMat} castShadow receiveShadow />
 
-          {/* Right Hand */}
-          <mesh position={[0, -0.53, 0]}>
-            <boxGeometry args={[0.08, 0.1, 0.08]} />
-            <meshStandardMaterial
-              color={isFemale ? femaleSkinTone : maleSkinTone}
-            />
-          </mesh>
-
-          {/* MALE SMARTPHONE TO EAR (Image 1: Black Phone Held in Right Hand) */}
-          {!isFemale && (
-            <mesh position={[0.02, -0.52, 0.04]} rotation={[0, 0.2, 0]}>
-              <boxGeometry args={[0.06, 0.12, 0.015]} />
-              <meshStandardMaterial color="#0f172a" metalness={0.8} roughness={0.2} />
+          {/* Knee Joint */}
+          <group ref={rightKneeRef} position={[0, -0.43, 0]}>
+            <mesh material={legMat} castShadow>
+              <sphereGeometry args={[0.064, 16, 16]} />
             </mesh>
-          )}
+            <mesh geometry={geo.shinGeo} material={legMat} castShadow receiveShadow />
+
+            {/* Ankle & Sculpted Shoe */}
+            <group ref={rightAnkleRef} position={[0, -0.40, 0]}>
+              <mesh material={shoeMat} castShadow>
+                <sphereGeometry args={[0.048, 12, 12]} />
+              </mesh>
+              <mesh position={[0, -0.02, 0.04]} geometry={geo.shoeGeo} material={shoeMat} castShadow receiveShadow />
+              <mesh position={[0, -0.056, 0.042]} material={mats.sole}>
+                <boxGeometry args={[0.105, 0.022, 0.25]} />
+              </mesh>
+            </group>
+          </group>
         </group>
-      </group>
-
-      {/* LEFT LEG */}
-      <group ref={leftLegRef} position={[-0.14, 0.88, 0]}>
-        {/* Trousers / Chinos / Jeans */}
-        <mesh position={[0, -0.38, 0]} castShadow>
-          <boxGeometry
-            args={[
-              isFemale ? 0.15 : 0.17,
-              0.68,
-              isFemale ? 0.16 : 0.18,
-            ]}
-          />
-          <meshStandardMaterial
-            color={isFemale ? femaleJeansColor : maleChinosColor}
-            roughness={0.8}
-          />
-        </mesh>
-
-        {/* Rolled Cuff (Female Jeans) / Ankle Hem */}
-        {isFemale ? (
-          <group position={[0, -0.68, 0]}>
-            {/* Rolled Denim Hem */}
-            <mesh>
-              <boxGeometry args={[0.16, 0.05, 0.17]} />
-              <meshStandardMaterial color="#64748b" />
-            </mesh>
-            {/* Camel Suede Ankle Boot with Block Heel (Image 2) */}
-            <mesh position={[0, -0.08, 0.04]} castShadow>
-              <boxGeometry args={[0.14, 0.14, 0.24]} />
-              <meshStandardMaterial color={femaleBootColor} roughness={0.7} />
-            </mesh>
-            {/* Boot Heel */}
-            <mesh position={[0, -0.13, -0.04]}>
-              <boxGeometry args={[0.12, 0.06, 0.06]} />
-              <meshStandardMaterial color="#451a03" />
-            </mesh>
-          </group>
-        ) : (
-          <group position={[0, -0.68, 0]}>
-            {/* White Ankle Sock */}
-            <mesh position={[0, -0.02, 0]}>
-              <boxGeometry args={[0.14, 0.06, 0.16]} />
-              <meshStandardMaterial color="#f8fafc" />
-            </mesh>
-            {/* White Low-Top Sneaker (Image 1) */}
-            <mesh position={[0, -0.08, 0.05]} castShadow>
-              <boxGeometry args={[0.16, 0.11, 0.27]} />
-              <meshStandardMaterial color={maleShoeColor} roughness={0.3} />
-            </mesh>
-            {/* Sneaker Sole */}
-            <mesh position={[0, -0.13, 0.05]}>
-              <boxGeometry args={[0.165, 0.03, 0.28]} />
-              <meshStandardMaterial color="#e2e8f0" />
-            </mesh>
-          </group>
-        )}
-      </group>
-
-      {/* RIGHT LEG */}
-      <group ref={rightLegRef} position={[0.14, 0.88, 0]}>
-        {/* Trousers / Chinos / Jeans */}
-        <mesh position={[0, -0.38, 0]} castShadow>
-          <boxGeometry
-            args={[
-              isFemale ? 0.15 : 0.17,
-              0.68,
-              isFemale ? 0.16 : 0.18,
-            ]}
-          />
-          <meshStandardMaterial
-            color={isFemale ? femaleJeansColor : maleChinosColor}
-            roughness={0.8}
-          />
-        </mesh>
-
-        {isFemale ? (
-          <group position={[0, -0.68, 0]}>
-            <mesh>
-              <boxGeometry args={[0.16, 0.05, 0.17]} />
-              <meshStandardMaterial color="#64748b" />
-            </mesh>
-            <mesh position={[0, -0.08, 0.04]} castShadow>
-              <boxGeometry args={[0.14, 0.14, 0.24]} />
-              <meshStandardMaterial color={femaleBootColor} roughness={0.7} />
-            </mesh>
-            <mesh position={[0, -0.13, -0.04]}>
-              <boxGeometry args={[0.12, 0.06, 0.06]} />
-              <meshStandardMaterial color="#451a03" />
-            </mesh>
-          </group>
-        ) : (
-          <group position={[0, -0.68, 0]}>
-            <mesh position={[0, -0.02, 0]}>
-              <boxGeometry args={[0.14, 0.06, 0.16]} />
-              <meshStandardMaterial color="#f8fafc" />
-            </mesh>
-            <mesh position={[0, -0.08, 0.05]} castShadow>
-              <boxGeometry args={[0.16, 0.11, 0.27]} />
-              <meshStandardMaterial color={maleShoeColor} roughness={0.3} />
-            </mesh>
-            <mesh position={[0, -0.13, 0.05]}>
-              <boxGeometry args={[0.165, 0.03, 0.28]} />
-              <meshStandardMaterial color="#e2e8f0" />
-            </mesh>
-          </group>
-        )}
       </group>
     </group>
   );
 };
+
+

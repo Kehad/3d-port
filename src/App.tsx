@@ -318,39 +318,36 @@ export default function App() {
         </>
       )}
 
-      {/* 7. INTERIOR 3D ROOM SCENE & INSPECTION MODALS (PRD §4.5) */}
+      {/* 7. FULL-SCREEN WALKABLE 3D HOUSE */}
       {phase === 'interior' && activeMansion && (
-        <div className="relative w-full h-full">
-          {/* 3D Interior Environment (Desk, Workstation, Trophies, 3D Exit Door) */}
-          <div className="absolute inset-0 z-0">
-            <Canvas
-              shadows
-              camera={{ position: [0, 3.2, 8.8], fov: 46, near: 0.1, far: 100 }}
-              className="w-full h-full"
-              gl={{ antialias: true }}
-            >
-              <InteriorScene
-                mansionId={activeMansion.id}
-                gender={customization.gender}
-                onExit={handleExitInterior}
-              />
-            </Canvas>
-          </div>
+        <div className="relative w-full h-full overflow-hidden pointer-events-auto">
+          <Canvas
+            shadows
+            camera={{ position: [0, 3.6, 9.8], fov: 52, near: 0.1, far: 100 }}
+            className="w-full h-full"
+            gl={{ antialias: true }}
+          >
+            <InteriorScene
+              mansionId={activeMansion.id}
+              gender={customization.gender}
+              onExit={handleExitInterior}
+            />
+          </Canvas>
 
-          {/* High-Legibility Section Interior Content Overlay */}
-          <div className="absolute inset-0 z-10 flex items-center justify-center p-4 sm:p-6 bg-slate-950/45 backdrop-blur-[2px] pointer-events-auto">
-            {activeMansion.id === 'hero' && (
-              <HeroInterior onExit={handleExitInterior} />
-            )}
-            {activeMansion.id === 'skills' && (
-              <SkillsInterior onExit={handleExitInterior} />
-            )}
-            {activeMansion.id === 'experience' && (
-              <ExperienceInterior onExit={handleExitInterior} />
-            )}
-            {activeMansion.id === 'projects' && (
-              <ProjectInterior onExit={handleExitInterior} />
-            )}
+          <button
+            onClick={handleExitInterior}
+            className="absolute top-4 right-4 z-20 flex items-center gap-2 px-3 py-2 text-xs font-mono font-semibold text-slate-700 rounded-md border border-black/10 shadow-sm"
+            style={{ background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(8px)' }}
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Exit house
+          </button>
+
+          <div
+            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 px-3 py-2 rounded-md text-[11px] font-mono text-slate-700 border border-black/10 shadow-sm"
+            style={{ background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(8px)' }}
+          >
+            WASD / Arrow keys to walk · E near the door to exit
           </div>
         </div>
       )}

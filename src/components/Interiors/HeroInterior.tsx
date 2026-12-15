@@ -1,14 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   FileText,
   Mail,
   Github,
   Linkedin,
   MapPin,
-  ExternalLink,
-  Sparkles,
-  LogOut,
   Download,
+  User,
+  BookOpen,
+  Compass,
 } from 'lucide-react';
 import { HERO_BIO } from '../../data/mansionsData';
 
@@ -16,109 +16,163 @@ interface HeroInteriorProps {
   onExit: () => void;
 }
 
-export const HeroInterior: React.FC<HeroInteriorProps> = ({ onExit }) => {
+type HeroTab = 'bio' | 'contact' | 'resume' | 'philosophy';
+
+const TABS: { id: HeroTab; label: string }[] = [
+  { id: 'bio', label: 'Bio' },
+  { id: 'contact', label: 'Contact' },
+  { id: 'resume', label: 'Résumé' },
+  { id: 'philosophy', label: 'Philosophy' },
+];
+
+export const HeroInterior: React.FC<HeroInteriorProps> = ({ onExit: _onExit }) => {
+  const [activeTab, setActiveTab] = useState<HeroTab>('bio');
+
   return (
-    <div className="w-full max-w-2xl glass-panel rounded-3xl p-6 sm:p-8 text-white shadow-2xl border border-sky-500/30 overflow-y-auto max-h-[85vh] animate-in fade-in duration-300">
-      {/* Header Badge */}
-      <div className="flex items-center justify-between gap-3 mb-4">
-        <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 flex items-center gap-1.5 shadow-sm">
-          <Sparkles className="w-3.5 h-3.5 text-sky-400" />
-          MANSION 01 // LIVING ROOM &amp; STUDY
-        </span>
-        <button
-          onClick={onExit}
-          className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-mono text-slate-300 hover:text-white transition-all flex items-center gap-1.5 border border-white/10"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Exit Room</span>
-        </button>
-      </div>
-
-      {/* Name & Headline */}
-      <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight mb-2">
-        {HERO_BIO.name}
-      </h1>
-      <p className="text-base sm:text-lg font-bold bg-gradient-to-r from-sky-400 via-indigo-300 to-amber-300 bg-clip-text text-transparent mb-2">
-        {HERO_BIO.headline}
-      </p>
-      <div className="flex items-center gap-1.5 text-xs text-slate-400 font-mono mb-6">
-        <MapPin className="w-3.5 h-3.5 text-sky-400" />
-        <span>{HERO_BIO.location}</span>
-      </div>
-
-      {/* Professional Summary */}
-      <div className="bg-slate-900/60 rounded-2xl p-4 sm:p-5 border border-white/10 mb-6">
-        <h2 className="text-xs font-mono uppercase tracking-wider text-sky-400 mb-2 font-bold">
-          Professional Narrative
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-3">
-          {HERO_BIO.summary}
+    <div className="w-full h-full flex flex-col text-slate-100" style={{ fontFamily: "'Quicksand', system-ui, sans-serif" }}>
+      {/* Title */}
+      <div className="mb-3">
+        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white" style={{ letterSpacing: '-0.03em' }}>
+          {HERO_BIO.name}
+        </h1>
+        <p className="text-sm font-semibold mt-0.5" style={{ background: 'linear-gradient(90deg,#38bdf8,#818cf8,#fbbf24)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+          {HERO_BIO.headline}
         </p>
-        <p className="text-xs text-slate-400 italic font-serif border-l-2 border-sky-400 pl-3">
-          &ldquo;{HERO_BIO.philosophy}&rdquo;
-        </p>
-      </div>
-
-      {/* Key Stats Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
-        {HERO_BIO.stats.map((stat, i) => (
-          <div
-            key={i}
-            className="p-3 rounded-xl bg-white/5 border border-white/10 text-center flex flex-col justify-center"
-          >
-            <span className="text-lg sm:text-xl font-black text-sky-300 font-mono">
-              {stat.value}
-            </span>
-            <span className="text-[10px] text-slate-400 font-mono uppercase tracking-wider mt-0.5">
-              {stat.label}
-            </span>
-          </div>
-        ))}
-      </div>
-
-      {/* Action Links & Resume Download */}
-      <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-white/10">
-        <a
-          href={HERO_BIO.resumeUrl}
-          onClick={(e) => {
-            e.preventDefault();
-            alert('Resume download triggered: Alex_Chen_Resume_2026.pdf');
-          }}
-          className="flex-1 py-3 px-4 rounded-xl font-bold text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-glow-cyan transition-all flex items-center justify-center gap-2"
-        >
-          <Download className="w-4 h-4" />
-          <span>Download Official Resume (PDF)</span>
-        </a>
-
-        <div className="flex items-center gap-2">
-          <a
-            href={HERO_BIO.socials.github}
-            target="_blank"
-            rel="noreferrer"
-            className="p-2.5 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white transition-colors border border-white/10"
-            title="GitHub"
-          >
-            <Github className="w-4 h-4" />
-          </a>
-          <a
-            href={HERO_BIO.socials.linkedin}
-            target="_blank"
-            rel="noreferrer"
-            className="p-2.5 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white transition-colors border border-white/10"
-            title="LinkedIn"
-          >
-            <Linkedin className="w-4 h-4" />
-          </a>
-          <a
-            href={`mailto:${HERO_BIO.socials.email}`}
-            className="p-2.5 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white transition-colors border border-white/10"
-            title="Send Email"
-          >
-            <Mail className="w-4 h-4" />
-          </a>
+        <div className="flex items-center gap-1 text-xs text-slate-500 font-mono mt-1">
+          <MapPin className="w-3 h-3" />
+          {HERO_BIO.location}
         </div>
+      </div>
+
+      {/* Pill Tab Row */}
+      <div
+        className="flex items-center gap-1 p-1 rounded-full mb-4 flex-shrink-0 self-start"
+        style={{ background: 'rgba(30,41,59,0.8)', border: '1px solid rgba(255,255,255,0.07)' }}
+      >
+        {TABS.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className="px-4 py-1.5 rounded-full text-sm font-semibold transition-all cursor-pointer"
+              style={{
+                background: isActive ? 'rgb(37,99,235)' : 'transparent',
+                color: isActive ? 'white' : 'rgb(148,163,184)',
+                fontSize: '13px',
+              }}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Status line */}
+      <p className="text-xs font-mono text-slate-500 mb-3 flex-shrink-0">
+        Hero Mansion · <span className="text-slate-400">{TABS.find(t => t.id === activeTab)?.label}</span>
+      </p>
+
+      {/* Tab Content */}
+      <div className="flex-1 overflow-y-auto min-h-0 space-y-3">
+        {activeTab === 'bio' && (
+          <>
+            <div className="p-4 rounded-2xl" style={{ background: 'rgb(30,41,59)', border: '1px solid rgba(255,255,255,0.07)' }}>
+              <div className="flex items-center gap-2 mb-2">
+                <User className="w-4 h-4 text-sky-400" />
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-sky-400">Professional Narrative</span>
+              </div>
+              <p className="text-sm text-slate-300 leading-relaxed">{HERO_BIO.summary}</p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {HERO_BIO.stats.map((stat, i) => (
+                <div key={i} className="p-3 rounded-xl text-center" style={{ background: 'rgb(30,41,59)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                  <div className="text-xl font-black font-mono text-sky-300">{stat.value}</div>
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mt-0.5">{stat.label}</div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {activeTab === 'contact' && (
+          <div className="space-y-3">
+            <div className="p-4 rounded-2xl" style={{ background: 'rgb(30,41,59)', border: '1px solid rgba(255,255,255,0.07)' }}>
+              <div className="flex items-center gap-2 mb-3">
+                <Mail className="w-4 h-4 text-sky-400" />
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-sky-400">Get In Touch</span>
+              </div>
+              <div className="flex flex-col gap-2.5">
+                <a href={`mailto:${HERO_BIO.socials.email}`}
+                  className="flex items-center gap-3 p-3 rounded-xl transition-colors hover:bg-white/5"
+                  style={{ border: '1px solid rgba(255,255,255,0.07)' }}
+                >
+                  <Mail className="w-4 h-4 text-slate-400" />
+                  <span className="text-sm text-slate-200 font-mono">{HERO_BIO.socials.email}</span>
+                </a>
+                <a href={HERO_BIO.socials.github} target="_blank" rel="noreferrer"
+                  className="flex items-center gap-3 p-3 rounded-xl transition-colors hover:bg-white/5"
+                  style={{ border: '1px solid rgba(255,255,255,0.07)' }}
+                >
+                  <Github className="w-4 h-4 text-slate-400" />
+                  <span className="text-sm text-slate-200 font-mono">GitHub Profile</span>
+                </a>
+                <a href={HERO_BIO.socials.linkedin} target="_blank" rel="noreferrer"
+                  className="flex items-center gap-3 p-3 rounded-xl transition-colors hover:bg-white/5"
+                  style={{ border: '1px solid rgba(255,255,255,0.07)' }}
+                >
+                  <Linkedin className="w-4 h-4 text-slate-400" />
+                  <span className="text-sm text-slate-200 font-mono">LinkedIn</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'resume' && (
+          <div className="space-y-3">
+            <div className="p-4 rounded-2xl" style={{ background: 'rgb(30,41,59)', border: '1px solid rgba(255,255,255,0.07)' }}>
+              <div className="flex items-center gap-2 mb-3">
+                <FileText className="w-4 h-4 text-sky-400" />
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-sky-400">Official Résumé</span>
+              </div>
+              <p className="text-sm text-slate-400 mb-4 leading-relaxed">
+                Full career overview: skills, experiences, shipped systems, and academic credentials.
+              </p>
+              <a
+                href={HERO_BIO.resumeUrl}
+                onClick={(e) => { e.preventDefault(); alert('Resume download triggered: Alex_Chen_Resume_2026.pdf'); }}
+                className="flex items-center justify-center gap-2 w-full py-3 rounded-xl font-bold text-sm text-slate-950 transition-all hover:brightness-110"
+                style={{ background: 'rgb(37,99,235)', color: 'white' }}
+              >
+                <Download className="w-4 h-4" />
+                Download PDF Résumé
+              </a>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'philosophy' && (
+          <div className="space-y-3">
+            <div className="p-4 rounded-2xl" style={{ background: 'rgb(30,41,59)', border: '1px solid rgba(255,255,255,0.07)' }}>
+              <div className="flex items-center gap-2 mb-3">
+                <Compass className="w-4 h-4 text-sky-400" />
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-sky-400">Design Philosophy</span>
+              </div>
+              <blockquote className="text-sm text-slate-300 italic leading-relaxed border-l-2 border-sky-500 pl-4">
+                &ldquo;{HERO_BIO.philosophy}&rdquo;
+              </blockquote>
+            </div>
+            <div className="p-4 rounded-2xl" style={{ background: 'rgb(30,41,59)', border: '1px solid rgba(255,255,255,0.07)' }}>
+              <div className="flex items-center gap-2 mb-3">
+                <BookOpen className="w-4 h-4 text-indigo-400" />
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-indigo-400">Summary</span>
+              </div>
+              <p className="text-sm text-slate-300 leading-relaxed">{HERO_BIO.summary}</p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 };
-

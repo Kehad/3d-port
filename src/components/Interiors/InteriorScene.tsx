@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { Float, Text } from '@react-three/drei';
 import * as THREE from 'three';
 import { MansionId } from '../../types/testsprite';
@@ -16,11 +17,74 @@ export const InteriorScene: React.FC<InteriorSceneProps> = ({
   gender,
   onExit,
 }) => {
+  const avatarRef = useRef<THREE.Group>(null);
+  const keysRef = useRef({ up: false, down: false, left: false, right: false, action: false });
+
+  useEffect(() => {
+    const setKey = (event: KeyboardEvent, pressed: boolean) => {
+      switch (event.code) {
+        case 'ArrowUp': case 'KeyW': keysRef.current.up = pressed; break;
+        case 'ArrowDown': case 'KeyS': keysRef.current.down = pressed; break;
+        case 'ArrowLeft': case 'KeyA': keysRef.current.left = pressed; break;
+        case 'ArrowRight': case 'KeyD': keysRef.current.right = pressed; break;
+        case 'KeyE': keysRef.current.action = pressed; break;
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => setKey(event, true);
+    const onKeyUp = (event: KeyboardEvent) => setKey(event, false);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
+
+  useFrame((state, delta) => {
+    const avatar = avatarRef.current;
+    if (!avatar) return;
+
+    const keys = keysRef.current;
+    const moveX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    const moveZ = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+    const moveLength = Math.hypot(moveX, moveZ);
+
+    if (moveLength > 0) {
+      const speed = 3.8;
+      avatar.position.x += (moveX / moveLength) * speed * Math.min(delta, 0.05);
+      avatar.position.z += (moveZ / moveLength) * speed * Math.min(delta, 0.05);
+      avatar.position.x = THREE.MathUtils.clamp(avatar.position.x, -7.4, 7.4);
+      avatar.position.z = THREE.MathUtils.clamp(avatar.position.z, -5.6, 5.6);
+      avatar.rotation.y = Math.atan2(moveX, moveZ);
+
+      if (keys.action && avatar.position.z > 5.0 && Math.abs(avatar.position.x) < 2.0) {
+        onExit();
+      }
+    }
+
+    const targetCamera = new THREE.Vector3(
+      avatar.position.x,
+      3.6,
+      avatar.position.z + 9.8
+    );
+    state.camera.position.lerp(targetCamera, 1 - Math.exp(-delta * 4));
+    state.camera.lookAt(avatar.position.x, 1.8, avatar.position.z);
+  });
+
   return (
     <group position={[0, 0, 0]}>
+      <color attach="background" args={[mansionId === 'hero' ? '#dbeafe' : '#e2e8f0']} />
+
       {/* Interior Ambient & Warm Room Lighting */}
-      <ambientLight intensity={0.65} color="#f8fafc" />
-      <directionalLight position={[10, 15, 8]} intensity={1.4} castShadow color="#fffbeb" />
+      <ambientLight intensity={1.15} color="#fffaf0" />
+      <hemisphereLight args={['#dbeafe', '#78716c', 1.1]} />
+      <directionalLight position={[10, 15, 8]} intensity={2.2} castShadow color="#fffbeb" />
+
+      {/* Ceiling */}
+      <mesh position={[0, 9.2, 0]} receiveShadow>
+        <boxGeometry args={[18, 0.18, 14]} />
+        <meshStandardMaterial color="#f8fafc" roughness={0.82} />
+      </mesh>
 
       {/* Room Floor (Hardwood / Polished Concrete) */}
       <mesh position={[0, -0.05, 0]} receiveShadow>
@@ -87,8 +151,28 @@ export const InteriorScene: React.FC<InteriorSceneProps> = ({
 
       {/* THEMED 3D INTERIOR PROPS PER MANSION */}
       {mansionId === 'hero' && (
-        // Study / Living Room: Mahogany Desk, Bookcases, Fireplace Glow
+        // Warm living room with a sofa, coffee table, and bookcases
         <group position={[0, 0, -2]}>
+          <group position={[0, 0, -3.2]}>
+            <mesh position={[0, 0.8, 0]} castShadow>
+              <boxGeometry args={[5.4, 1.2, 1.8]} />
+              <meshStandardMaterial color="#168a9a" roughness={0.72} />
+            </mesh>
+            <mesh position={[0, 1.55, -0.75]} castShadow>
+              <boxGeometry args={[5.4, 1.5, 0.28]} />
+              <meshStandardMaterial color="#168a9a" roughness={0.78} />
+            </mesh>
+            {[-1.8, 0, 1.8].map((seatX) => (
+              <mesh key={seatX} position={[seatX, 1.35, 0.15]} castShadow>
+                <boxGeometry args={[1.5, 0.25, 1.25]} />
+                <meshStandardMaterial color="#38bdf8" roughness={0.68} />
+              </mesh>
+            ))}
+          </group>
+          <mesh position={[0, 0.95, 0.8]} castShadow>
+            <boxGeometry args={[3.4, 0.18, 1.8]} />
+            <meshStandardMaterial color="#d6b38b" roughness={0.62} />
+          </mesh>
           {/* Executive Desk */}
           <mesh position={[-3.2, 0.85, -2]} castShadow>
             <boxGeometry args={[3.2, 0.1, 1.8]} />
@@ -182,6 +266,40 @@ export const InteriorScene: React.FC<InteriorSceneProps> = ({
         </group>
       )}
 
+      {/* Hero living-room focal composition */}
+      {mansionId === 'hero' && (
+        <group>
+          <mesh position={[0, 0.07, -2.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+            <planeGeometry args={[8.8, 5.8]} />
+            <meshStandardMaterial color="#eab308" roughness={0.9} />
+          </mesh>
+          <group position={[0, 0, -5.0]}>
+            <mesh position={[0, 1.0, 0]} castShadow>
+              <boxGeometry args={[5.8, 1.45, 1.8]} />
+              <meshStandardMaterial color="#1593a6" roughness={0.72} />
+            </mesh>
+            <mesh position={[0, 1.95, -0.7]} castShadow>
+              <boxGeometry args={[5.8, 1.7, 0.28]} />
+              <meshStandardMaterial color="#1593a6" roughness={0.78} />
+            </mesh>
+          </group>
+          <mesh position={[0, 1.1, -1.7]} castShadow>
+            <boxGeometry args={[3.6, 0.18, 1.8]} />
+            <meshStandardMaterial color="#d4b08a" roughness={0.62} />
+          </mesh>
+          <group position={[0, 0, -6.45]}>
+            <mesh position={[0, 2.2, 0]} castShadow>
+              <boxGeometry args={[5.2, 3.6, 0.22]} />
+              <meshStandardMaterial color="#0f172a" roughness={0.35} />
+            </mesh>
+            <mesh position={[0, 2.25, 0.14]}>
+              <boxGeometry args={[4.75, 3.15, 0.08]} />
+              <meshStandardMaterial color="#38bdf8" emissive="#38bdf8" emissiveIntensity={0.18} />
+            </mesh>
+          </group>
+        </group>
+      )}
+
       {/* 3D INTERACTIVE EXIT DOOR (PRD Section 4.4: Walking to door prompts Exit Building) */}
       <group position={[0, 0, 6.2]} onClick={onExit}>
         {/* Door Frame */}
@@ -219,9 +337,9 @@ export const InteriorScene: React.FC<InteriorSceneProps> = ({
         </group>
       </group>
 
-      {/* Avatar Standing in Interior Room */}
-      <group position={[0, 0, 1.2]} rotation={[0, Math.PI, 0]}>
-        <AvatarModel gender={gender} pose="standing" />
+      {/* Walkable avatar */}
+      <group ref={avatarRef} position={[0, 0, 0.8]} scale={[1.35, 1.35, 1.35]}>
+        <AvatarModel gender={gender} pose="walking" speed={1.2} />
       </group>
     </group>
   );

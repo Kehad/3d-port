@@ -42,25 +42,28 @@ export const PlayerRig: React.FC<PlayerRigProps> = ({
 
   if (locomotion === 'car') {
     return (
-      <group position={position} rotation={[0, rotationY, 0]}>
+      <>
         <Car
-          position={new THREE.Vector3(0, 0, 0)}
-          rotationY={0}
+          position={position}
+          rotationY={rotationY}
           speed={speed}
           steeringAngle={steeringAngle}
           isIgnited={true}
         />
         {/* Visible Avatar seated inside car cockpit */}
-        <group position={[-0.35, 0.35, 0.1]} scale={[0.82, 0.82, 0.82]}>
-          <AvatarModel
-            gender={gender}
-            pose="driving"
-            speed={speed}
-            outfitColor={outfitColor}
-            hairColor={hairColor}
-          />
+        <group position={position} rotation={[0, rotationY, 0]}>
+          <group position={[-0.35, 0.35, 0.1]} scale={[0.82, 0.82, 0.82]}>
+            <AvatarModel
+              gender={gender}
+              pose="driving"
+              speed={speed}
+              steeringAngle={steeringAngle}
+              outfitColor={outfitColor}
+              hairColor={hairColor}
+            />
+          </group>
         </group>
-      </group>
+      </>
     );
   }
 
