@@ -1,9 +1,9 @@
-import React from 'react';
-import * as THREE from 'three';
-import { AvatarModel } from './AvatarModel';
-import { Bicycle } from './Bicycle';
-import { Car } from '../ExperienceJourney/Car';
-import { AvatarGender, LocomotionMode } from '../../types/testsprite';
+import React from "react";
+import * as THREE from "three";
+import { AvatarModel } from "./AvatarModel";
+import { Bicycle } from "./Bicycle";
+import { Car } from "../ExperienceJourney/Car";
+import { AvatarGender, LocomotionMode } from "../../types/testsprite";
 
 interface PlayerRigProps {
   gender: AvatarGender;
@@ -26,7 +26,7 @@ export const PlayerRig: React.FC<PlayerRigProps> = ({
   outfitColor,
   hairColor,
 }) => {
-  if (locomotion === 'bicycle') {
+  if (locomotion === "bicycle") {
     return (
       <Bicycle
         gender={gender}
@@ -40,7 +40,7 @@ export const PlayerRig: React.FC<PlayerRigProps> = ({
     );
   }
 
-  if (locomotion === 'car') {
+  if (locomotion === "car") {
     return (
       <>
         <Car
@@ -80,4 +80,3 @@ export const PlayerRig: React.FC<PlayerRigProps> = ({
     </group>
   );
 };
-

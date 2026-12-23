@@ -1,19 +1,23 @@
-import React, { useRef } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
-import * as THREE from 'three';
-import { PlayerRig } from '../Characters/PlayerRig';
-import { SplineRoad } from '../ExperienceJourney/SplineRoad';
-import { SceneryProps } from '../ExperienceJourney/SceneryProps';
-import { HeroMansion } from '../Mansions/HeroMansion';
-import { SkillsMansion } from '../Mansions/SkillsMansion';
-import { ExperienceMansion } from '../Mansions/ExperienceMansion';
-import { ProjectMansion } from '../Mansions/ProjectMansion';
-import { MansionEntranceZone } from '../Mansions/MansionEntranceZone';
-import { MANSION_WAYPOINTS } from '../../data/mansionsData';
-import { getCurveTransform } from '../../utils/roadCurve';
-import { AvatarGender, LocomotionMode, MansionWaypoint } from '../../types/testsprite';
-import { VehicleControlsState } from '../../hooks/useVehicleControls';
-import { updateEnginePitch } from '../../utils/soundEffects';
+import React, { useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import { PlayerRig } from "../Characters/PlayerRig";
+import { SplineRoad } from "../ExperienceJourney/SplineRoad";
+import { SceneryProps } from "../ExperienceJourney/SceneryProps";
+import { HeroMansion } from "../Mansions/HeroMansion";
+import { SkillsMansion } from "../Mansions/SkillsMansion";
+import { ExperienceMansion } from "../Mansions/ExperienceMansion";
+import { ProjectMansion } from "../Mansions/ProjectMansion";
+import { MansionEntranceZone } from "../Mansions/MansionEntranceZone";
+import { MANSION_WAYPOINTS } from "../../data/mansionsData";
+import { getCurveTransform } from "../../utils/roadCurve";
+import {
+  AvatarGender,
+  LocomotionMode,
+  MansionWaypoint,
+} from "../../types/testsprite";
+import { VehicleControlsState } from "../../hooks/useVehicleControls";
+import { updateEnginePitch } from "../../utils/soundEffects";
 
 interface OverworldSceneProps {
   gender: AvatarGender;
@@ -54,9 +58,9 @@ export const OverworldScene: React.FC<OverworldSceneProps> = ({
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
-    const isCar = locomotion === 'car';
-    const isFoot = locomotion === 'foot';
-    const isBike = locomotion === 'bicycle';
+    const isCar = locomotion === "car";
+    const isFoot = locomotion === "foot";
+    const isBike = locomotion === "bicycle";
 
     let v = velocityRef.current;
 
@@ -71,7 +75,10 @@ export const OverworldScene: React.FC<OverworldSceneProps> = ({
       if (controls.up) {
         // Torque curve: punchy low-end acceleration with progressive tapering as terminal velocity nears
         const speedRatio = Math.max(0, v) / maxForwardSpeed;
-        const torqueFactor = Math.max(0.14, 1.0 - Math.pow(Math.min(speedRatio, 1.0), 1.35));
+        const torqueFactor = Math.max(
+          0.14,
+          1.0 - Math.pow(Math.min(speedRatio, 1.0), 1.35),
+        );
         const engineAccel = 25.0 * torqueFactor;
         v += engineAccel * dt;
         if (v > maxForwardSpeed) v = maxForwardSpeed;
@@ -117,7 +124,8 @@ export const OverworldScene: React.FC<OverworldSceneProps> = ({
       if (controls.right) targetSteer = 0.52 * steerSensitivity;
 
       // Steering rack inertial smoothing
-      steerAngleRef.current += (targetSteer - steerAngleRef.current) * (1 - Math.exp(-dt * 9.5));
+      steerAngleRef.current +=
+        (targetSteer - steerAngleRef.current) * (1 - Math.exp(-dt * 9.5));
 
       // CRITICAL REAL-WORLD PRINCIPLE:
       // Lateral movement ONLY occurs when the car has forward or reverse velocity!
@@ -126,11 +134,16 @@ export const OverworldScene: React.FC<OverworldSceneProps> = ({
       laneOffsetRef.current += lateralVel * dt;
 
       // Road shoulder curb boundaries
-      laneOffsetRef.current = THREE.MathUtils.clamp(laneOffsetRef.current, -2.15, 2.15);
+      laneOffsetRef.current = THREE.MathUtils.clamp(
+        laneOffsetRef.current,
+        -2.15,
+        2.15,
+      );
 
       // Natural chassis slip / yaw angle during lane transitions
       const targetSlipYaw = Math.atan2(lateralVel, Math.max(Math.abs(v), 2.4));
-      yawOffsetRef.current += (targetSlipYaw - yawOffsetRef.current) * (1 - Math.exp(-dt * 7.5));
+      yawOffsetRef.current +=
+        (targetSlipYaw - yawOffsetRef.current) * (1 - Math.exp(-dt * 7.5));
     } else {
       // -------------------------------------------------------------
       // BICYCLE & ON-FOOT LOCOMOTION
@@ -170,18 +183,28 @@ export const OverworldScene: React.FC<OverworldSceneProps> = ({
       // Speed-dependent steering prevents a bike or walker from snapping sideways.
       const steeringSmoothing = isFoot ? 7.5 : 9.0;
       steerAngleRef.current +=
-        (steerTarget - steerAngleRef.current) * (1 - Math.exp(-dt * steeringSmoothing));
+        (steerTarget - steerAngleRef.current) *
+        (1 - Math.exp(-dt * steeringSmoothing));
 
       if (Math.abs(v) > 0.05) {
-        const lateralVel = v * Math.tan(steerAngleRef.current * (isFoot ? 0.35 : 0.72));
+        const lateralVel =
+          v * Math.tan(steerAngleRef.current * (isFoot ? 0.35 : 0.72));
         laneOffsetRef.current += lateralVel * dt;
       }
-      laneOffsetRef.current = THREE.MathUtils.clamp(laneOffsetRef.current, -2.1, 2.1);
+      laneOffsetRef.current = THREE.MathUtils.clamp(
+        laneOffsetRef.current,
+        -2.1,
+        2.1,
+      );
 
       const targetYaw = isFoot
         ? steerAngleRef.current * 0.18
-        : Math.atan2(v * Math.tan(steerAngleRef.current * 0.72), Math.max(Math.abs(v), 3.0));
-      yawOffsetRef.current += (targetYaw - yawOffsetRef.current) * (1 - Math.exp(-dt * 8.0));
+        : Math.atan2(
+            v * Math.tan(steerAngleRef.current * 0.72),
+            Math.max(Math.abs(v), 3.0),
+          );
+      yawOffsetRef.current +=
+        (targetYaw - yawOffsetRef.current) * (1 - Math.exp(-dt * 8.0));
     }
 
     // Update progress along spline
@@ -245,17 +268,20 @@ export const OverworldScene: React.FC<OverworldSceneProps> = ({
     const height = isFoot ? 2.6 : isBike ? 3.6 : 4.3 + speedAbs * 0.7;
     const sideOffset = laneOffsetRef.current * (isCar ? 0.42 : 0.35);
 
-    targetCamPos.copy(playerPos)
+    targetCamPos
+      .copy(playerPos)
       .addScaledVector(currentTransform.tangent, -backDist)
       .addScaledVector(currentTransform.binormal, -sideOffset);
     targetCamPos.y = playerPos.y + height;
 
     const lookAheadDist = isCar ? 9.5 + speedAbs * 6.5 : 7.5;
-    lookTarget.copy(playerPos).addScaledVector(currentTransform.tangent, lookAheadDist);
+    lookTarget
+      .copy(playerPos)
+      .addScaledVector(currentTransform.tangent, lookAheadDist);
     lookTarget.y = playerPos.y + (isFoot ? 1.2 : 0.9);
 
     camera.position.lerp(targetCamPos, isCar ? 0.08 : 0.09);
-    smoothedLookTargetRef.current.lerp(lookTarget, isCar ? 0.10 : 0.12);
+    smoothedLookTargetRef.current.lerp(lookTarget, isCar ? 0.1 : 0.12);
     camera.lookAt(smoothedLookTargetRef.current);
 
     // Dynamic FOV speed-warp effect (smooth 50° to 62°)
@@ -269,18 +295,21 @@ export const OverworldScene: React.FC<OverworldSceneProps> = ({
   const currentTransform = getCurveTransform(progress);
   const playerPos = currentTransform.position.clone();
   playerPos.addScaledVector(currentTransform.binormal, laneOffsetRef.current);
-  playerPos.y += locomotion === 'foot' ? 0.0 : 0.04;
+  playerPos.y += locomotion === "foot" ? 0.0 : 0.04;
 
   const playerRotationY = currentTransform.rotationY + yawOffsetRef.current;
 
   return (
     <>
       {/* Daylight Atmosphere & Lighting */}
-      <fog attach="fog" args={['#dbeafe', 60, 380]} />
-      <color attach="background" args={['#bae6fd']} />
+      <fog attach="fog" args={["#dbeafe", 60, 380]} />
+      <color attach="background" args={["#bae6fd"]} />
 
       <ambientLight intensity={0.75} color="#f8fafc" />
-      <hemisphereLight args={['#93c5fd', '#3f6212', 0.85]} position={[0, 80, 0]} />
+      <hemisphereLight
+        args={["#93c5fd", "#3f6212", 0.85]}
+        position={[0, 80, 0]}
+      />
 
       <directionalLight
         position={[60, 95, -40]}
@@ -325,7 +354,14 @@ export const OverworldScene: React.FC<OverworldSceneProps> = ({
         locomotion={locomotion}
         position={playerPos}
         rotationY={playerRotationY}
-        speed={velocityRef.current / (locomotion === 'foot' ? 12.0 : locomotion === 'bicycle' ? 18.0 : 38.0)}
+        speed={
+          velocityRef.current /
+          (locomotion === "foot"
+            ? 12.0
+            : locomotion === "bicycle"
+              ? 18.0
+              : 38.0)
+        }
         steeringAngle={steerAngleRef.current}
         outfitColor={outfitColor}
         hairColor={hairColor}

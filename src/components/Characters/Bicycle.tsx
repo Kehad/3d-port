@@ -1,8 +1,8 @@
-import React, { useRef, useMemo } from 'react';
-import { useFrame } from '@react-three/fiber';
-import * as THREE from 'three';
-import { AvatarModel } from './AvatarModel';
-import { AvatarGender } from '../../types/testsprite';
+import React, { useRef, useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import { AvatarModel } from "./AvatarModel";
+import { AvatarGender } from "../../types/testsprite";
 
 interface MotorcycleProps {
   gender: AvatarGender;
@@ -45,7 +45,7 @@ export const Bicycle: React.FC<MotorcycleProps> = ({
   // High-detail PBR Materials
   const mats = useMemo(() => {
     const bodyPaint = new THREE.MeshPhysicalMaterial({
-      color: '#f59e0b', // Vibrant golden amber / sunflower
+      color: "#f59e0b", // Vibrant golden amber / sunflower
       roughness: 0.16,
       metalness: 0.35,
       clearcoat: 1.0,
@@ -54,50 +54,50 @@ export const Bicycle: React.FC<MotorcycleProps> = ({
     });
 
     const engineBlock = new THREE.MeshStandardMaterial({
-      color: '#1e293b',
+      color: "#1e293b",
       roughness: 0.45,
       metalness: 0.85,
     });
 
     const polishedChrome = new THREE.MeshStandardMaterial({
-      color: '#f1f5f9',
+      color: "#f1f5f9",
       metalness: 0.98,
       roughness: 0.1,
     });
 
     const burntExhaustPipe = new THREE.MeshStandardMaterial({
-      color: '#cbd5e1',
+      color: "#cbd5e1",
       metalness: 0.92,
       roughness: 0.22,
     });
 
     const darkLeatherSaddle = new THREE.MeshStandardMaterial({
-      color: '#271710',
+      color: "#271710",
       roughness: 0.75,
       metalness: 0.05,
     });
 
     const rubberTire = new THREE.MeshStandardMaterial({
-      color: '#111827',
+      color: "#111827",
       roughness: 0.9,
       metalness: 0.02,
     });
 
     const brakeRotor = new THREE.MeshStandardMaterial({
-      color: '#94a3b8',
+      color: "#94a3b8",
       metalness: 0.95,
       roughness: 0.25,
     });
 
     const brakeCaliper = new THREE.MeshStandardMaterial({
-      color: '#dc2626',
+      color: "#dc2626",
       roughness: 0.35,
       metalness: 0.4,
     });
 
     const headlightLens = new THREE.MeshPhysicalMaterial({
-      color: '#fef08a',
-      emissive: '#fde047',
+      color: "#fef08a",
+      emissive: "#fde047",
       emissiveIntensity: 2.2,
       roughness: 0.05,
       transmission: 0.7,
@@ -106,14 +106,14 @@ export const Bicycle: React.FC<MotorcycleProps> = ({
     });
 
     const tailLightLens = new THREE.MeshStandardMaterial({
-      color: '#7f1d1d',
-      emissive: '#ef4444',
+      color: "#7f1d1d",
+      emissive: "#ef4444",
       emissiveIntensity: 2.5,
       toneMapped: false,
     });
 
     const frameSteel = new THREE.MeshStandardMaterial({
-      color: '#0f172a',
+      color: "#0f172a",
       roughness: 0.5,
       metalness: 0.8,
     });
@@ -145,8 +145,10 @@ export const Bicycle: React.FC<MotorcycleProps> = ({
     const distanceTraveled = speed * dt * SPEED_SCALE;
     wheelAngle.current -= distanceTraveled / WHEEL_RADIUS;
 
-    if (frontWheelSpinRef.current) frontWheelSpinRef.current.rotation.x = wheelAngle.current;
-    if (rearWheelSpinRef.current) rearWheelSpinRef.current.rotation.x = wheelAngle.current;
+    if (frontWheelSpinRef.current)
+      frontWheelSpinRef.current.rotation.x = wheelAngle.current;
+    if (rearWheelSpinRef.current)
+      rearWheelSpinRef.current.rotation.x = wheelAngle.current;
 
     // Progressive counter-steering & banking lean
     if (forkAssemblyRef.current) {
@@ -154,9 +156,17 @@ export const Bicycle: React.FC<MotorcycleProps> = ({
     }
 
     if (leanGroupRef.current) {
-      const speedFactor = THREE.MathUtils.clamp(Math.abs(speed) * 2.5, 0.2, 1.2);
+      const speedFactor = THREE.MathUtils.clamp(
+        Math.abs(speed) * 2.5,
+        0.2,
+        1.2,
+      );
       const targetLean = -steeringAngle * 2.2 * speedFactor;
-      currentLean.current = THREE.MathUtils.lerp(currentLean.current, targetLean, 0.12);
+      currentLean.current = THREE.MathUtils.lerp(
+        currentLean.current,
+        targetLean,
+        0.12,
+      );
       leanGroupRef.current.rotation.z = currentLean.current;
     }
 
@@ -166,7 +176,11 @@ export const Bicycle: React.FC<MotorcycleProps> = ({
       prevSpeed.current = speed;
 
       const targetPitch = THREE.MathUtils.clamp(-accel * 0.015, -0.07, 0.06);
-      currentPitch.current = THREE.MathUtils.lerp(currentPitch.current, targetPitch, 0.14);
+      currentPitch.current = THREE.MathUtils.lerp(
+        currentPitch.current,
+        targetPitch,
+        0.14,
+      );
 
       const engineVibe = isIgnited
         ? Math.sin(t * 54) * (Math.abs(speed) > 0.001 ? 0.002 : 0.004)
@@ -178,11 +192,15 @@ export const Bicycle: React.FC<MotorcycleProps> = ({
 
     // Dynamic light beam intensity
     if (headlightBeamRef.current) {
-      const targetHeadlight = isIgnited ? (Math.abs(speed) > 0.01 ? 28 : 16) : 0;
+      const targetHeadlight = isIgnited
+        ? Math.abs(speed) > 0.01
+          ? 28
+          : 16
+        : 0;
       headlightBeamRef.current.intensity = THREE.MathUtils.lerp(
         headlightBeamRef.current.intensity,
         targetHeadlight,
-        0.1
+        0.1,
       );
     }
 
@@ -202,21 +220,37 @@ export const Bicycle: React.FC<MotorcycleProps> = ({
           {/* ================= TUBULAR TRELLIS FRAME ================= */}
           <group position={[0, 0.48, -0.05]}>
             {/* Upper Frame Spars */}
-            <mesh position={[-0.12, 0.14, 0.05]} rotation={[0.42, 0, 0]} castShadow>
+            <mesh
+              position={[-0.12, 0.14, 0.05]}
+              rotation={[0.42, 0, 0]}
+              castShadow
+            >
               <cylinderGeometry args={[0.022, 0.022, 0.9, 12]} />
               <primitive object={mats.frameSteel} />
             </mesh>
-            <mesh position={[0.12, 0.14, 0.05]} rotation={[0.42, 0, 0]} castShadow>
+            <mesh
+              position={[0.12, 0.14, 0.05]}
+              rotation={[0.42, 0, 0]}
+              castShadow
+            >
               <cylinderGeometry args={[0.022, 0.022, 0.9, 12]} />
               <primitive object={mats.frameSteel} />
             </mesh>
 
             {/* Diagonal Cradle Struts */}
-            <mesh position={[-0.11, -0.08, 0.1]} rotation={[-0.6, 0, 0]} castShadow>
+            <mesh
+              position={[-0.11, -0.08, 0.1]}
+              rotation={[-0.6, 0, 0]}
+              castShadow
+            >
               <cylinderGeometry args={[0.02, 0.02, 0.72, 10]} />
               <primitive object={mats.frameSteel} />
             </mesh>
-            <mesh position={[0.11, -0.08, 0.1]} rotation={[-0.6, 0, 0]} castShadow>
+            <mesh
+              position={[0.11, -0.08, 0.1]}
+              rotation={[-0.6, 0, 0]}
+              castShadow
+            >
               <cylinderGeometry args={[0.02, 0.02, 0.72, 10]} />
               <primitive object={mats.frameSteel} />
             </mesh>
@@ -225,7 +259,12 @@ export const Bicycle: React.FC<MotorcycleProps> = ({
           {/* ================= SCULPTED FUEL TANK ================= */}
           <group position={[0, 0.76, 0.18]}>
             {/* Teardrop Main Shell */}
-            <mesh castShadow receiveShadow position={[0, 0, 0]} scale={[1, 0.85, 1.45]}>
+            <mesh
+              castShadow
+              receiveShadow
+              position={[0, 0, 0]}
+              scale={[1, 0.85, 1.45]}
+            >
               <sphereGeometry args={[0.26, 24, 20]} />
               <primitive object={mats.bodyPaint} />
             </mesh>
@@ -253,7 +292,11 @@ export const Bicycle: React.FC<MotorcycleProps> = ({
               <primitive object={mats.darkLeatherSaddle} />
             </mesh>
             {/* Aerodynamic Tail Cowl */}
-            <mesh castShadow position={[0, 0.06, -0.32]} rotation={[-0.2, 0, 0]}>
+            <mesh
+              castShadow
+              position={[0, 0.06, -0.32]}
+              rotation={[-0.2, 0, 0]}
+            >
               <boxGeometry args={[0.26, 0.14, 0.32]} />
               <primitive object={mats.bodyPaint} />
             </mesh>
@@ -322,11 +365,17 @@ export const Bicycle: React.FC<MotorcycleProps> = ({
             </mesh>
 
             {/* Rider Footpegs & Shifter */}
-            <mesh position={[-0.22, -0.12, -0.18]} rotation={[0, 0, Math.PI / 2]}>
+            <mesh
+              position={[-0.22, -0.12, -0.18]}
+              rotation={[0, 0, Math.PI / 2]}
+            >
               <cylinderGeometry args={[0.016, 0.016, 0.14, 8]} />
               <primitive object={mats.rubberTire} />
             </mesh>
-            <mesh position={[0.22, -0.12, -0.18]} rotation={[0, 0, Math.PI / 2]}>
+            <mesh
+              position={[0.22, -0.12, -0.18]}
+              rotation={[0, 0, Math.PI / 2]}
+            >
               <cylinderGeometry args={[0.016, 0.016, 0.14, 8]} />
               <primitive object={mats.rubberTire} />
             </mesh>
@@ -335,11 +384,19 @@ export const Bicycle: React.FC<MotorcycleProps> = ({
           {/* ================= REAR SWINGARM & MONOSHOCK ================= */}
           <group position={[0, 0.35, -0.22]}>
             {/* Left & Right Swingarm Blades */}
-            <mesh position={[-0.12, -0.01, -0.38]} rotation={[-0.08, 0, 0]} castShadow>
+            <mesh
+              position={[-0.12, -0.01, -0.38]}
+              rotation={[-0.08, 0, 0]}
+              castShadow
+            >
               <boxGeometry args={[0.04, 0.065, 0.72]} />
               <primitive object={mats.frameSteel} />
             </mesh>
-            <mesh position={[0.12, -0.01, -0.38]} rotation={[-0.08, 0, 0]} castShadow>
+            <mesh
+              position={[0.12, -0.01, -0.38]}
+              rotation={[-0.08, 0, 0]}
+              castShadow
+            >
               <boxGeometry args={[0.04, 0.065, 0.72]} />
               <primitive object={mats.frameSteel} />
             </mesh>
@@ -397,7 +454,9 @@ export const Bicycle: React.FC<MotorcycleProps> = ({
             <group position={[0, 0.48, 0.12]} rotation={[0.42, 0, 0]}>
               {/* Chrome Bucket */}
               <mesh castShadow>
-                <sphereGeometry args={[0.13, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.52]} />
+                <sphereGeometry
+                  args={[0.13, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.52]}
+                />
                 <primitive object={mats.polishedChrome} />
               </mesh>
               {/* Frosted Lens */}
@@ -492,10 +551,18 @@ function WheelMesh({ mats, width }: WheelMeshProps) {
         <cylinderGeometry args={[WHEEL_RADIUS, WHEEL_RADIUS, width, 36]} />
       </mesh>
       {/* Rounded Sidewall Lip */}
-      <mesh position={[0, width / 2, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.rubberTire}>
+      <mesh
+        position={[0, width / 2, 0]}
+        rotation={[Math.PI / 2, 0, 0]}
+        material={mats.rubberTire}
+      >
         <torusGeometry args={[WHEEL_RADIUS - 0.05, 0.04, 10, 36]} />
       </mesh>
-      <mesh position={[0, -width / 2, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.rubberTire}>
+      <mesh
+        position={[0, -width / 2, 0]}
+        rotation={[Math.PI / 2, 0, 0]}
+        material={mats.rubberTire}
+      >
         <torusGeometry args={[WHEEL_RADIUS - 0.05, 0.04, 10, 36]} />
       </mesh>
 
@@ -506,10 +573,7 @@ function WheelMesh({ mats, width }: WheelMeshProps) {
 
       {/* Dual Directional Sport Alloy Spokes */}
       {spokes.map((i) => (
-        <group
-          key={i}
-          rotation={[0, (i * Math.PI * 2) / spokes.length, 0]}
-        >
+        <group key={i} rotation={[0, (i * Math.PI * 2) / spokes.length, 0]}>
           <mesh position={[0, 0, 0.13]} material={mats.polishedChrome}>
             <boxGeometry args={[width * 0.45, 0.025, 0.22]} />
           </mesh>

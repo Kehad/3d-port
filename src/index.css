@@ -6,7 +6,7 @@
   :root {
     color-scheme: dark;
   }
-  
+
   html {
     scroll-behavior: smooth;
     background-color: #090a0f;
@@ -17,7 +17,14 @@
     margin: 0;
     padding: 0;
     overflow-x: hidden;
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family:
+      "Inter",
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      Roboto,
+      sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -60,4 +67,223 @@
 .glass-pill:hover {
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(255, 255, 255, 0.22);
+}
+
+.tour {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  background: #8ad6d9;
+  color: #222f40;
+  font:
+    700 14px Inter,
+    Arial,
+    sans-serif;
+  user-select: none;
+}
+.dock,
+.pad button,
+.close {
+  background: #fff9e9;
+  border-radius: 18px;
+  box-shadow:
+    0 4px 0 #25304226,
+    0 8px 24px #25304221;
+  display: flex;
+  align-items: center;
+  padding: 6px;
+}
+.dock,
+.pad {
+  position: absolute;
+}
+.dock button,
+.pad button,
+.close {
+  padding: 11px;
+  border-radius: 13px;
+  touch-action: none;
+  transition: background 0.16s;
+}
+.dock svg:not(.chart svg),
+.pad svg {
+  width: 21px;
+  height: 21px;
+}
+.dock button:hover,
+.pad button:hover {
+  background: #ffe4bf;
+}
+.tour button.chosen,
+.brand b,
+.hint kbd {
+  color: white;
+  background: #ef5027;
+}
+.brand,
+.places,
+.tools {
+  top: 24px;
+}
+.brand,
+.vehicles {
+  left: 24px;
+}
+.brand {
+  gap: 12px;
+  padding-right: 18px;
+  font-size: 17px;
+  letter-spacing: -0.5px;
+}
+.brand b {
+  padding: 11px;
+  border-radius: 14px;
+  letter-spacing: -1px;
+}
+.brand small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 1.2px;
+  margin-top: 3px;
+}
+.places,
+.hint {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.places button {
+  padding: 13px 17px;
+}
+.tools,
+.chart {
+  right: 24px;
+}
+.vehicles,
+.chart,
+.hint,
+.pad {
+  bottom: 24px;
+}
+.chart {
+  width: 210px;
+  overflow: hidden;
+}
+.chart svg {
+  background: #abc98a;
+  border-radius: 13px;
+  width: 100%;
+}
+.pad {
+  left: 24px;
+  bottom: 96px;
+  display: grid;
+  grid-template-columns: repeat(3, 43px);
+  gap: 5px;
+}
+.pad button:nth-child(2) {
+  grid-area: 1/2;
+}
+.pad button:first-child {
+  grid-area: 2/1;
+}
+.pad button:nth-child(3) {
+  grid-area: 2/2;
+}
+.pad button:last-child {
+  grid-area: 2/3;
+}
+.hint {
+  padding: 14px 19px;
+  gap: 10px;
+  background: #223148;
+  color: white;
+}
+.hint kbd {
+  padding: 3px 7px;
+  border-radius: 6px;
+}
+.wipe,
+.reader {
+  position: absolute;
+  inset: 0;
+  background: #223148;
+  transition: opacity 0.3s;
+}
+.reader {
+  display: grid;
+  place-items: center;
+  background: #122138b3;
+}
+.reader section {
+  background: #101929;
+  border-radius: 22px;
+  width: min(94vw, 900px);
+  height: 86dvh;
+  padding: 18px;
+  overflow: auto;
+}
+.close {
+  color: #233247;
+  margin-left: auto;
+  margin-bottom: 8px;
+}
+@media (max-width: 870px) {
+  .brand,
+  .tools {
+    top: 10px;
+  }
+  .brand,
+  .vehicles,
+  .pad {
+    left: 10px;
+  }
+  .tools,
+  .chart {
+    right: 10px;
+  }
+  .places {
+    top: 78px;
+  }
+  .places button {
+    padding: 10px;
+    font-size: 12px;
+  }
+  .chart {
+    width: 140px;
+    bottom: 10px;
+  }
+  .vehicles {
+    bottom: 10px;
+  }
+  .pad {
+    bottom: 76px;
+  }
+  .hint {
+    bottom: 10px;
+    font-size: 12px;
+    padding: 10px;
+  }
+}
+@media (max-width: 600px) {
+  .hint {
+    bottom: 105px;
+    left: auto;
+    right: 10px;
+    transform: none;
+    white-space: normal;
+    max-width: 42vw;
+  }
+}
+@media (max-height: 520px) {
+  .brand,
+  .tools {
+    display: none;
+  }
+  .places {
+    top: 6px;
+  }
+  .pad {
+    bottom: 68px;
+  }
 }

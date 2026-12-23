@@ -70,9 +70,12 @@ export function useVehicleControls() {
   }, []);
 
   useEffect(() => {
+    const reset = () => setControls({up:false,down:false,left:false,right:false,action:false});
+    window.addEventListener('blur',reset);
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     return () => {
+      window.removeEventListener('blur',reset);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
@@ -84,3 +87,4 @@ export function useVehicleControls() {
 
   return { controls, setManualControl };
 }
+

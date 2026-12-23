@@ -1,356 +1,409 @@
-import React, { useState, useRef, useCallback } from 'react';
-import { Canvas } from '@react-three/fiber';
-import gsap from 'gsap';
-import { OnboardingModal } from './components/Onboarding/OnboardingModal';
-import { OverworldScene } from './components/Overworld/OverworldScene';
-import { InteriorScene } from './components/Interiors/InteriorScene';
-import { HeroInterior } from './components/Interiors/HeroInterior';
-import { SkillsInterior } from './components/Interiors/SkillsInterior';
-import { ExperienceInterior } from './components/Interiors/ExperienceInterior';
-import { ProjectInterior } from './components/Interiors/ProjectInterior';
-import { QuickNavHUD } from './components/UI/QuickNavHUD';
-import { MiniMapHUD } from './components/UI/MiniMapHUD';
-import { ActionPromptHUD } from './components/UI/ActionPromptHUD';
-import { ArrowKeypadHUD } from './components/UI/ArrowKeypadHUD';
-import { useVehicleControls } from './hooks/useVehicleControls';
-import { MANSION_WAYPOINTS } from './data/mansionsData';
+import { useEffect, useRef, useState } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import * as T from "three";
 import {
-  AppPhase,
-  MansionId,
-  MansionWaypoint,
-  PlayerCustomization,
-} from './types/testsprite';
-import { playMilestoneChime, toggleAudio } from './utils/soundEffects';
-import { Car, Bike, Footprints, Sparkles, DoorOpen, LogOut } from 'lucide-react';
-import * as THREE from 'three';
+  Bike,
+  Car,
+  Footprints,
+  UserRound,
+  Volume2,
+  VolumeX,
+  MapPin,
+  ArrowUp,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  X,
+} from "lucide-react";
+import { District, Gallery, street, stops } from "./District";
+import { PlayerRig } from "./components/Characters/PlayerRig";
+import { OnboardingModal } from "./components/Onboarding/OnboardingModal";
+import { HeroInterior } from "./components/Interiors/HeroInterior";
+import { SkillsInterior } from "./components/Interiors/SkillsInterior";
+import { ExperienceInterior } from "./components/Interiors/ExperienceInterior";
+import { ProjectInterior } from "./components/Interiors/ProjectInterior";
+import { PlayerCustomization } from "./types/testsprite";
+import {
+  useVehicleControls,
+  VehicleControlsState,
+} from "./hooks/useVehicleControls";
+import { toggleAudio, playMilestoneChime } from "./utils/soundEffects";
 
-export default function App() {
-  // App Phase State: 'onboarding' | 'mounting' | 'overworld' | 'entering' | 'interior' | 'exiting'
-  const [phase, setPhase] = useState<AppPhase>('onboarding');
-
-  // Player Customization State (matching reference imagery)
-  const [customization, setCustomization] = useState<PlayerCustomization>({
-    gender: 'male',
-    locomotion: 'bicycle',
-    outfitColor: '#c49bb0',
-    hairColor: '#1c1917',
-  });
-
-  // Road progress (0 to 1 along curve)
-  const [progress, setProgress] = useState(0.005);
-  const [playerSpeed, setPlayerSpeed] = useState(0);
-
-  // Mansion states
-  const [activeMansion, setActiveMansion] = useState<MansionWaypoint | null>(null);
-  const [nearbyMansion, setNearbyMansion] = useState<MansionWaypoint | null>(null);
-
-  // Audio state
-  const [isAudioActive, setIsAudioActive] = useState(false);
-
-  // Controls hook (WASD, Arrow keys, E, Space)
-  const { controls, setManualControl } = useVehicleControls();
-  const glideAnimRef = useRef<gsap.core.Tween | null>(null);
-
-  // 1. Handle Onboarding Confirmation (PRD §4.1)
-  const handleOnboardingConfirm = (config: PlayerCustomization) => {
-    setCustomization(config);
-    setPhase('mounting');
-    playMilestoneChime();
-
-    // 1.4s Mounting sequence cutscene before transitioning to overworld follow view
-    setTimeout(() => {
-      setPhase('overworld');
-    }, 1400);
-  };
-
-  // 2. Handle Waypoint Arrival & Entrance Sequence (PRD §4.4)
-  const handleEnterMansion = useCallback((waypoint: MansionWaypoint) => {
-    setActiveMansion(waypoint);
-    setPhase('entering');
-    playMilestoneChime();
-
-    // 1.2s Character dismount & doorway cross-fade
-    setTimeout(() => {
-      setPhase('interior');
-    }, 1200);
-  }, []);
-
-  // 3. Handle Exit & Remount Flow (PRD §4.6)
-  const handleExitInterior = useCallback(() => {
-    setPhase('exiting');
-    playMilestoneChime();
-
-    // 1.1s Door exit & vehicle remount sequence
-    setTimeout(() => {
-      setPhase('overworld');
-      setActiveMansion(null);
-    }, 1100);
-  }, []);
-
-  // Telemetry update from Overworld Scene
-  const handleReportTelemetry = useCallback((_pos: THREE.Vector3, speed: number) => {
-    setPlayerSpeed(speed);
-  }, []);
-
-  // Recruiter Fast Jump to Mansion position on road (PRD §4.3 & §5)
-  const handleFastJumpToMansion = useCallback((id: MansionId) => {
-    const targetWp = MANSION_WAYPOINTS.find((w) => w.id === id);
-    if (!targetWp) return;
-
-    if (glideAnimRef.current) glideAnimRef.current.kill();
-    const current = { p: progress };
-    glideAnimRef.current = gsap.to(current, {
-      p: targetWp.progress,
-      duration: 1.2,
-      ease: 'power2.inOut',
-      onUpdate: () => setProgress(current.p),
-      onComplete: () => {
-        playMilestoneChime();
-      },
-    });
-  }, [progress]);
-
-  // Recruiter Direct Jump into Mansion Interior (PRD §5)
-  const handleDirectOpenInterior = useCallback((id: MansionId) => {
-    const targetWp = MANSION_WAYPOINTS.find((w) => w.id === id);
-    if (!targetWp) return;
-
-    setProgress(targetWp.progress);
-    setActiveMansion(targetWp);
-    setPhase('interior');
-    playMilestoneChime();
-  }, []);
-
-  // Reset to start of road
-  const handleResetToStart = useCallback(() => {
-    if (glideAnimRef.current) glideAnimRef.current.kill();
-    setProgress(0.005);
-    setActiveMansion(null);
-    setPhase('overworld');
-  }, []);
-
-  // Audio Toggle
-  const handleToggleAudio = useCallback(() => {
-    const state = toggleAudio();
-    setIsAudioActive(state);
-  }, []);
-
-  // Current nearest mansion for HUD display
-  const currentMansionId: MansionId | null =
-    activeMansion?.id ||
-    nearbyMansion?.id ||
-    MANSION_WAYPOINTS.reduce((prev, curr) =>
-      Math.abs(curr.progress - progress) < Math.abs(prev.progress - progress) ? curr : prev
-    ).id;
-
+const origin = new T.Vector3();
+const modes = ["foot", "bicycle", "car"] as const;
+function valid(x: number, z: number, inside: boolean, r: number) {
+  if (inside)
+    return (
+      Math.abs(x) < 8.35 &&
+      Math.abs(z) < 6.35 &&
+      !(z < -4.9 && Math.abs(x) > 3.5) &&
+      ![-4, 0, 4].some(
+        (a) => Math.abs(x - a) < 1.45 && Math.abs(z + 3.4) < 1.45,
+      ) &&
+      Math.hypot(Math.abs(x) - 7, z - 3) > 1.25
+    );
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 font-sans text-slate-100 select-none">
-      {/* 1. ONBOARDING MODAL GATE (PRD §4.1) */}
-      {phase === 'onboarding' && (
-        <OnboardingModal onConfirm={handleOnboardingConfirm} />
-      )}
-
-      {/* 2. MOUNTING ANIMATION / PREVIEW CUTSCENE (PRD §4.1) */}
-      {phase === 'mounting' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-6 animate-in fade-in duration-300">
-          <div className="glass-panel p-8 rounded-3xl border border-sky-400/40 text-center max-w-md shadow-2xl flex flex-col items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-sky-500/20 border border-sky-400 flex items-center justify-center animate-pulse text-sky-400">
-              {customization.locomotion === 'car' ? (
-                <Car className="w-8 h-8" />
-              ) : customization.locomotion === 'bicycle' ? (
-                <Bike className="w-8 h-8" />
-              ) : (
-                <Footprints className="w-8 h-8" />
-              )}
-            </div>
-
-            <div>
-              <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-sky-400 flex items-center justify-center gap-1.5 mb-1">
-                <Sparkles className="w-3.5 h-3.5" />
-                PREPARING JOURNEY
-              </span>
-              <h2 className="text-2xl font-black text-white">
-                Mounting {customization.locomotion.toUpperCase()}
-              </h2>
-              <p className="text-xs text-slate-300 font-mono mt-1">
-                Avatar: {customization.gender.toUpperCase()} // Mode: {customization.locomotion.toUpperCase()}
-              </p>
-            </div>
-
-            <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-2">
-              <div className="h-full bg-gradient-to-r from-sky-400 to-indigo-500 animate-[pulse_1s_infinite] w-full" />
-            </div>
-
-            <button
-              onClick={() => setPhase('overworld')}
-              className="text-[11px] font-mono text-slate-400 hover:text-white underline cursor-pointer mt-1"
-            >
-              Skip Cutscene &rarr;
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 3. ENTRANCE TRANSITION CUTSCENE (PRD §4.4) */}
-      {phase === 'entering' && activeMansion && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-6 animate-in fade-in duration-300">
-          <div className="glass-panel p-8 rounded-3xl border border-sky-400/50 text-center max-w-md shadow-2xl flex flex-col items-center gap-4">
-            <div
-              className="w-16 h-16 rounded-2xl flex items-center justify-center animate-bounce"
-              style={{
-                backgroundColor: `${activeMansion.themeColor}25`,
-                border: `1px solid ${activeMansion.themeColor}`,
-              }}
-            >
-              <DoorOpen className="w-8 h-8" style={{ color: activeMansion.themeColor }} />
-            </div>
-
-            <div>
-              <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-sky-400 flex items-center justify-center gap-1 mb-1">
-                <Sparkles className="w-3 h-3" />
-                ENTRANCE SEQUENCE
-              </span>
-              <h2 className="text-2xl font-black text-white">
-                Entering {activeMansion.name}
-              </h2>
-              <p className="text-xs text-slate-300 font-mono mt-1">
-                Dismounting vehicle &bull; Entering {activeMansion.roomName}...
-              </p>
-            </div>
-
-            <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-              <div
-                className="h-full animate-[pulse_0.8s_infinite] w-full"
-                style={{ backgroundColor: activeMansion.themeColor }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 4. EXIT & REMOUNT TRANSITION CUTSCENE (PRD §4.6) */}
-      {phase === 'exiting' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-6 animate-in fade-in duration-300">
-          <div className="glass-panel p-8 rounded-3xl border border-emerald-400/50 text-center max-w-md shadow-2xl flex flex-col items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400 flex items-center justify-center animate-pulse text-emerald-400">
-              <LogOut className="w-8 h-8" />
-            </div>
-
-            <div>
-              <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-emerald-400 flex items-center justify-center gap-1 mb-1">
-                <Sparkles className="w-3 h-3" />
-                EXIT &amp; REMOUNT SEQUENCE
-              </span>
-              <h2 className="text-2xl font-black text-white">
-                Returning to Overworld
-              </h2>
-              <p className="text-xs text-slate-300 font-mono mt-1">
-                Stepping outside to driveway &bull; Remounting {customization.locomotion.toUpperCase()}...
-              </p>
-            </div>
-
-            <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-              <div className="h-full bg-emerald-400 animate-[pulse_0.8s_infinite] w-full" />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 5. RECRUITER FAST NAVIGATION OVERRIDE HUD (PRD §5) */}
-      {phase !== 'onboarding' && (
-        <QuickNavHUD
-          currentMansionId={currentMansionId}
-          locomotion={customization.locomotion}
-          speed={playerSpeed}
-          progress={progress}
-          isInterior={phase === 'interior'}
-          isAudioActive={isAudioActive}
-          onToggleAudio={handleToggleAudio}
-          onFastJumpToMansion={handleFastJumpToMansion}
-          onDirectOpenInterior={handleDirectOpenInterior}
-          onResetToStart={handleResetToStart}
+    Math.abs(x) < 37 - r &&
+    z > -5.3 + r &&
+    z < 17 - r &&
+    !street.some((a) => {
+      const d = Math.abs(a - x);
+      return (
+        (d < 1.5 + r && Math.abs(z - 6.25) < 0.4 + r) ||
+        Math.hypot(d - 4, z - 7) < r + 0.35 ||
+        Math.hypot(d - 6.35, z + 4) < r + 0.25
+      );
+    })
+  );
+}
+function Driver({
+  config,
+  controls,
+  inside,
+  start,
+  report,
+  paused,
+}: {
+  config: PlayerCustomization;
+  controls: VehicleControlsState;
+  inside: boolean;
+  start: number;
+  report: (x: number, z: number) => void;
+  paused: boolean;
+}) {
+  const rig = useRef<T.Group>(null!);
+  const v = useRef(new T.Vector3());
+  const [motion, setMotion] = useState([0, 0]);
+  const ready = useRef(false);
+  const mode = inside ? "foot" : config.locomotion;
+  const max = mode === "car" ? 16 : mode === "foot" ? 5 : 10;
+  const radius = mode === "car" ? 1.85 : mode === "foot" ? 0.42 : 1;
+  const last = useRef(0);
+  useFrame(({ camera, size, clock }, delta) => {
+    const dt = Math.min(0.055, delta);
+    const p = rig.current.position;
+    const vel = v.current;
+    const { left, right, up, down } = controls;
+    const input = new T.Vector3(+right - +left, 0, +down - +up).normalize();
+    vel.lerp(
+      input.multiplyScalar(paused ? 0 : max),
+      1 - Math.exp(-dt * (mode === "foot" ? 16 : 9)),
+    );
+    const x = p.x + vel.x * dt,
+      z = p.z + vel.z * dt;
+    if (valid(x, p.z, inside, radius)) p.x = x;
+    else vel.x = 0;
+    if (valid(p.x, z, inside, radius)) p.z = z;
+    else vel.z = 0;
+    const speed = vel.length();
+    const rot = rig.current.rotation;
+    const diff = Math.atan2(vel.x, vel.z) - rot.y;
+    const turn = speed > 0.08 ? Math.atan2(Math.sin(diff), Math.cos(diff)) : 0;
+    rot.y += turn * (1 - Math.exp(-dt * 14));
+    if (clock.elapsedTime - last.current > 0.05) {
+      last.current = clock.elapsedTime;
+      const value =
+        Math.round((speed / (mode === "foot" ? max : 45)) * 100) / 100;
+      const wheel = Math.round(T.MathUtils.clamp(turn, -0.45, 0.45) * 10) / 10;
+      if (value !== motion[0] || wheel !== motion[1]) setMotion([value, wheel]);
+      report(p.x, p.z);
+    }
+    const scale =
+      (inside ? 0.75 : 1) *
+      Math.max(1, Math.min(1.55, size.height / size.width));
+    const target = new T.Vector3(
+      p.x + vel.x * 0.16,
+      12 * scale,
+      p.z + 15 * scale - 2 + vel.z * 0.16,
+    );
+    camera.position.lerp(target, ready.current ? 1 - Math.exp(-dt * 6) : 1);
+    camera.rotation.set(-0.675, 0, 0);
+    ready.current = true;
+  });
+  return (
+    <group
+      ref={rig}
+      position={[inside ? 0 : start, 0.09, inside ? 3 : 1]}
+      rotation={[0, inside ? Math.PI : 1.22, 0]}
+    >
+      <PlayerRig
+        {...config}
+        locomotion={mode}
+        position={origin}
+        rotationY={0}
+        speed={motion[0]}
+        steeringAngle={motion[1]}
+      />
+    </group>
+  );
+}
+export default function App() {
+  const [config, setConfig] = useState<PlayerCustomization>({
+    gender: "male",
+    locomotion: "car",
+    outfitColor: "#ff6037",
+    hairColor: "#382720",
+  });
+  const [room, setRoom] = useState(-1);
+  const [spawn, setSpawn] = useState({ x: -24, id: 0 });
+  const [pos, setPos] = useState([-24, 1]);
+  const [fade, setFade] = useState(false);
+  const [panel, setPanel] = useState(false);
+  const [edit, setEdit] = useState(false);
+  const [sound, setSound] = useState(false);
+  const { controls, setManualControl } = useVehicleControls();
+  const inside = room >= 0;
+  const near = street.findIndex(
+    (x) => Math.abs(x - pos[0]) < 3.6 && pos[1] < -0.6,
+  );
+  const exit = inside && pos[1] > 4.6 && Math.abs(pos[0]) < 2;
+  const Page = [
+    HeroInterior,
+    SkillsInterior,
+    ExperienceInterior,
+    ProjectInterior,
+  ][room];
+  function travel(i: number, enter = false) {
+    if (fade) return;
+    setFade(true);
+    playMilestoneChime();
+    window.setTimeout(() => {
+      setSpawn({ x: street[i], id: spawn.id + 1 });
+      setPos([street[i], 1]);
+      setRoom(enter ? i : -1);
+      window.setTimeout(() => setFade(false), 140);
+    }, 320);
+  }
+  function interact() {
+    if (inside) {
+      if (exit) travel(room);
+      else setPanel(true);
+    } else if (near >= 0) travel(near, true);
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (edit || fade || e.repeat) return;
+      if (e.code === "Escape") {
+        if (panel) setPanel(false);
+        else if (inside) travel(room);
+      }
+      if (
+        !panel &&
+        (e.code === "KeyE" ||
+          (e.code === "Space" && e.target === document.body))
+      )
+        interact();
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+  return (
+    <main className="tour">
+      <Canvas
+        shadows
+        dpr={[1, 1.6]}
+        camera={{ fov: 43, near: 0.1, far: 160 }}
+        gl={{ toneMapping: T.NoToneMapping }}
+      >
+        <hemisphereLight args={["#fff8eb", "#ffe1d1", 1.65]} />
+        <directionalLight
+          castShadow
+          position={[-23, 38, 19]}
+          intensity={2.05}
+          shadow-mapSize={[2048, 2048]}
+          shadow-camera-left={-46}
+          shadow-camera-right={46}
+          shadow-camera-top={34}
+          shadow-camera-bottom={-34}
+          shadow-camera-far={110}
+          shadow-normalBias={0.035}
         />
-      )}
-
-      {/* 6. OVERWORLD 3D SCENE & NAVIGATION (PRD §4.2) */}
-      {(phase === 'overworld' || phase === 'entering') && (
+        {inside ? (
+          <Gallery i={room} read={() => setPanel(true)} />
+        ) : (
+          <District visit={travel} />
+        )}
+        <Driver
+          key={spawn.id}
+          paused={fade || panel || edit}
+          start={spawn.x}
+          inside={inside}
+          controls={controls}
+          config={config}
+          report={(x, z) => setPos([x, z])}
+        />
+      </Canvas>
+      <header className="dock brand">
+        <b>AC</b>
+        <div>
+          Alex Chen<small>SPATIAL ENGINEER</small>
+        </div>
+      </header>
+      <nav className="dock places">
+        {inside ? (
+          <button onClick={() => travel(room)}>← Leave {stops[room]}</button>
+        ) : (
+          stops.map((s, i) => (
+            <button
+              key={s}
+              className={Math.abs(street[i] - pos[0]) < 8 ? "chosen" : ""}
+              onClick={() => travel(i)}
+            >
+              {s}
+            </button>
+          ))
+        )}
+      </nav>
+      <div className="dock tools">
+        <button aria-label="Customize character" onClick={() => setEdit(true)}>
+          <UserRound />
+        </button>
+        <button
+          aria-label="Sound"
+          aria-pressed={sound}
+          onClick={() => setSound(toggleAudio())}
+        >
+          {sound ? <Volume2 /> : <VolumeX />}
+        </button>
+      </div>
+      {!inside && (
         <>
-          <Canvas
-            shadows
-            camera={{ position: [0, 4.5, -235], fov: 50, near: 0.1, far: 800 }}
-            className="w-full h-full"
-            gl={{ antialias: true, powerPreference: 'high-performance' }}
-          >
-            <OverworldScene
-              gender={customization.gender}
-              locomotion={customization.locomotion}
-              outfitColor={customization.outfitColor}
-              hairColor={customization.hairColor}
-              controls={phase === 'overworld' ? controls : { up: false, down: false, left: false, right: false, action: false }}
-              progress={progress}
-              onUpdateProgress={setProgress}
-              onEnterMansion={handleEnterMansion}
-              onReportTelemetry={handleReportTelemetry}
-              onNearbyMansionChange={setNearbyMansion}
-            />
-          </Canvas>
-
-          {/* Interactive Entrance Button Prompt (PRD §4.4) */}
-          <ActionPromptHUD
-            nearbyMansion={nearbyMansion}
-            onEnter={handleEnterMansion}
-          />
-
-          {/* On-Screen Arrow Keypad for touch/mobile or mouse navigation */}
-          <ArrowKeypadHUD
-            controls={controls}
-            onSetControl={setManualControl}
-            showEnterAction={!!nearbyMansion}
-            onEnterAction={() => nearbyMansion && handleEnterMansion(nearbyMansion)}
-          />
-
-          {/* INTERACTIVE MINI-MAP (BOTTOM-RIGHT HUD) (PRD §4.3 & §5) */}
-          <MiniMapHUD
-            progress={progress}
-            nearbyMansionId={nearbyMansion?.id || null}
-            onWaypointClick={handleFastJumpToMansion}
-          />
+          <div className="dock vehicles">
+            {[Footprints, Bike, Car].map((Icon, i) => (
+              <button
+                aria-label={modes[i]}
+                key={i}
+                className={config.locomotion === modes[i] ? "chosen" : ""}
+                onClick={() => {
+                  if (valid(pos[0], pos[1], false, [0.42, 1, 1.85][i]))
+                    setConfig({ ...config, locomotion: modes[i] });
+                  else {
+                    setConfig({ ...config, locomotion: modes[i] });
+                    travel(
+                      street.reduce(
+                        (a, x, j) =>
+                          Math.abs(x - pos[0]) < Math.abs(street[a] - pos[0])
+                            ? j
+                            : a,
+                        0,
+                      ),
+                    );
+                  }
+                }}
+              >
+                <Icon />
+              </button>
+            ))}
+          </div>
+          <div className="chart dock">
+            <svg viewBox="-40 -14 80 35">
+              <path
+                d="M-32 0H32V12H-32Z M0 0V12"
+                stroke="#fff9dc"
+                strokeWidth="3"
+                fill="none"
+              />
+              {street.map((x, i) => (
+                <g key={i} onClick={() => travel(i)} cursor="pointer">
+                  <rect
+                    x={x - 5}
+                    y={-10}
+                    width="10"
+                    height="7"
+                    rx="1"
+                    fill="#29394a"
+                  />
+                  <text
+                    x={x}
+                    y={-5}
+                    fontSize="4.6"
+                    fill="white"
+                    textAnchor="middle"
+                  >
+                    {i + 1}
+                  </text>
+                </g>
+              ))}
+              <circle
+                cx={pos[0]}
+                cy={pos[1]}
+                r="2.6"
+                fill="#ff542c"
+                stroke="white"
+                strokeWidth="1"
+              />
+            </svg>
+          </div>
         </>
       )}
-
-      {/* 7. FULL-SCREEN WALKABLE 3D HOUSE */}
-      {phase === 'interior' && activeMansion && (
-        <div className="relative w-full h-full overflow-hidden pointer-events-auto">
-          <Canvas
-            shadows
-            camera={{ position: [0, 3.6, 9.8], fov: 52, near: 0.1, far: 100 }}
-            className="w-full h-full"
-            gl={{ antialias: true }}
-          >
-            <InteriorScene
-              mansionId={activeMansion.id}
-              gender={customization.gender}
-              onExit={handleExitInterior}
-            />
-          </Canvas>
-
-          <button
-            onClick={handleExitInterior}
-            className="absolute top-4 right-4 z-20 flex items-center gap-2 px-3 py-2 text-xs font-mono font-semibold text-slate-700 rounded-md border border-black/10 shadow-sm"
-            style={{ background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(8px)' }}
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Exit house
-          </button>
-
-          <div
-            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 px-3 py-2 rounded-md text-[11px] font-mono text-slate-700 border border-black/10 shadow-sm"
-            style={{ background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(8px)' }}
-          >
-            WASD / Arrow keys to walk · E near the door to exit
-          </div>
+      <div className="pad">
+        {[ArrowLeft, ArrowUp, ArrowDown, ArrowRight].map((Icon, i) => {
+          const dir = (["left", "up", "down", "right"] as const)[i];
+          return (
+            <button
+              key={dir}
+              aria-label={dir}
+              className={controls[dir] ? "chosen" : ""}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setManualControl(dir, true);
+              }}
+              onLostPointerCapture={() => setManualControl(dir, false)}
+            >
+              <Icon />
+            </button>
+          );
+        })}
+      </div>
+      {inside || near >= 0 ? (
+        <button className="dock hint" onClick={interact}>
+          <kbd>E</kbd>
+          {exit
+            ? "Exit"
+            : inside
+              ? "Explore " + stops[room]
+              : "Enter " + stops[near]}
+        </button>
+      ) : (
+        <div className="dock hint">
+          <MapPin /> WASD or arrows to move
         </div>
       )}
-    </div>
+      {panel && (
+        <div className="reader">
+          <section>
+            <button
+              className="close"
+              aria-label="Close"
+              onClick={() => setPanel(false)}
+            >
+              <X />
+            </button>
+            <Page onExit={() => setPanel(false)} />
+          </section>
+        </div>
+      )}
+      {edit && (
+        <>
+          <OnboardingModal
+            onConfirm={(c) => {
+              setConfig(c);
+              setEdit(false);
+              if (!inside) travel(street.indexOf(spawn.x));
+            }}
+          />
+          <button
+            className="close fixed top-2 right-2 z-[9999]"
+            onClick={() => setEdit(false)}
+          >
+            <X />
+          </button>
+        </>
+      )}
+      <div
+        className="wipe"
+        style={{ opacity: +fade, pointerEvents: fade ? "auto" : "none" }}
+      />
+    </main>
   );
 }
