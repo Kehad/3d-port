@@ -5,7 +5,11 @@ import { AvatarGender } from "../../types/testsprite";
 
 interface AvatarModelProps {
   gender: AvatarGender;
-  pose?: "standing" | "walking" | "biking" | "driving";
+  stroke?: React.MutableRefObject<number>;
+  reach?: React.MutableRefObject<number>;
+  pose?: "swimming" | "standing" | "walking" | "biking" | "driving";
+  boarding?: "car" | "bicycle" | null;
+  sit?: React.MutableRefObject<number>;
   speed?: number;
   steeringAngle?: number;
   outfitColor?: string;
@@ -33,7 +37,11 @@ function createSculptedLimb(
 
 export const AvatarModel: React.FC<AvatarModelProps> = ({
   gender = "male",
+  stroke,
+  reach,
   pose = "walking",
+  boarding,
+  sit,
   speed = 0,
   steeringAngle = 0,
   outfitColor,
@@ -311,7 +319,26 @@ export const AvatarModel: React.FC<AvatarModelProps> = ({
     const isMoving = absSpeed > 0.01;
     const dir = speed >= 0 ? 1 : -1;
 
-    if (pose === "walking") {
+    if (pose === "swimming") {
+      const phase = stroke?.current ?? 0;
+      if (pelvisRef.current)
+        pelvisRef.current.rotation.z = 0.12 * Math.sin(phase);
+      if (headRef.current)
+        headRef.current.rotation.set(-0.55, 0.5 * Math.sin(phase), 0);
+      for (const side of [-1, 1]) {
+        const cycle = phase + (side === 1 ? Math.PI : 0);
+        const shoulder =
+          side === 1 ? rightShoulderRef.current : leftShoulderRef.current;
+        const elbow = side === 1 ? rightElbowRef.current : leftElbowRef.current;
+        const hip = side === 1 ? rightThighRef.current : leftThighRef.current;
+        const knee = side === 1 ? rightKneeRef.current : leftKneeRef.current;
+        if (shoulder) shoulder.rotation.set(cycle, 0, side * 0.28);
+        if (elbow)
+          elbow.rotation.x = -0.28 - 0.48 * Math.max(0, Math.sin(cycle));
+        if (hip) hip.rotation.x = side * 0.32 * Math.sin(phase * 2);
+        if (knee) knee.rotation.x = 0.27 + 0.26 * side * Math.cos(phase * 2);
+      }
+    } else if (pose === "walking") {
       // Smoothly blend between idle standing and active running/jogging
       runBlend.current = THREE.MathUtils.lerp(
         runBlend.current,
@@ -471,6 +498,69 @@ export const AvatarModel: React.FC<AvatarModelProps> = ({
       if (handbagRef.current) {
         handbagRef.current.rotation.x =
           0.25 * blend + Math.sin(cycle) * 0.25 * blend;
+      }
+
+      if (reach?.current && rightShoulderRef.current && rightElbowRef.current) {
+        rightShoulderRef.current.rotation.x = -1.16 * reach.current;
+        rightElbowRef.current.rotation.x = -0.37 * reach.current;
+      }
+      // Blend from the current stride into a seated pose, then alternate the wrists.
+      const amount = sit?.current ?? 0;
+      if (amount > 0) {
+        const blendJoint = (
+          joint: THREE.Group | null,
+          x: number,
+          y = 0,
+          z = 0,
+        ) => {
+          if (!joint) return;
+          const r = joint.rotation;
+          r.set(
+            THREE.MathUtils.lerp(r.x, x, amount),
+            THREE.MathUtils.lerp(r.y, y, amount),
+            THREE.MathUtils.lerp(r.z, z, amount),
+          );
+        };
+        if (pelvisRef.current)
+          pelvisRef.current.position.y = THREE.MathUtils.lerp(
+            0.94,
+            0.65,
+            amount,
+          );
+        blendJoint(pelvisRef.current, 0);
+        blendJoint(spineRef.current, boarding === "bicycle" ? 0.42 : 0.16);
+        blendJoint(
+          headRef.current,
+          -0.22 + 0.075 * Math.sin(t * 2.1),
+          0.06 * Math.sin(t * 1.3),
+        );
+        for (const side of [-1, 1]) {
+          const tap =
+            Math.sin(t * 16 + side * 1.57) * 0.085 + Math.sin(t * 23) * 0.025;
+          blendJoint(
+            side < 0 ? leftThighRef.current : rightThighRef.current,
+            boarding === "bicycle" ? -0.83 : -1.46,
+            0,
+            boarding === "bicycle"
+              ? side *
+                  (0.28 + (side < 0 ? 1.75 * Math.sin(amount * Math.PI) : 0))
+              : 0,
+          );
+          blendJoint(
+            side < 0 ? leftKneeRef.current : rightKneeRef.current,
+            boarding === "bicycle" ? 1.15 : 1.55,
+          );
+          blendJoint(
+            side < 0 ? leftShoulderRef.current : rightShoulderRef.current,
+            -0.86 + tap * 0.35,
+            -side * 0.1,
+          );
+          blendJoint(
+            side < 0 ? leftElbowRef.current : rightElbowRef.current,
+            boarding ? -0.46 : -0.95 + tap,
+            side * 0.1 * Math.sin(t * 3),
+          );
+        }
       }
     } else if (pose === "standing") {
       // Relaxed standing in interior
