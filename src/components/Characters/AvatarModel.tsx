@@ -545,7 +545,8 @@ export const AvatarModel: React.FC<AvatarModelProps> = ({
         leftElbowRef.current.rotation.set(-0.35, steeringAngle * 0.12, 0);
         rightElbowRef.current.rotation.set(-0.35, steeringAngle * 0.12, 0);
       }
-      const pedalCycle = t * (Math.abs(speed) > 0.01 ? speed * 14 : 0);
+      animCycle.current += dt * speed * 35;
+      const pedalCycle = animCycle.current;
       if (leftThighRef.current && rightThighRef.current) {
         leftThighRef.current.rotation.x = -0.65 + Math.sin(pedalCycle) * 0.35;
         rightThighRef.current.rotation.x = -0.65 - Math.sin(pedalCycle) * 0.35;

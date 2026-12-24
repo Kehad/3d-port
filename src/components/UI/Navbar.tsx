@@ -10,7 +10,7 @@ export const Navbar: React.FC = () => {
         </div>
         <div>
           <div className="text-sm font-bold tracking-tight text-white flex items-center gap-2">
-            Alex Chen
+            Kehinde Adigun
             <span className="w-2 h-2 rounded-full bg-emerald-400" title="Available for projects" />
           </div>
           <div className="text-[11px] font-mono text-slate-400">

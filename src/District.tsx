@@ -165,26 +165,25 @@ export const District = memo(function District({
                 {box(0, 1.85, 0.1, 2.72, 2.12, 0.15, ink)}
                 {box(0, 1.85, 0.22, 0.1, 2.2, 0.1, cream)}
                 {box(0, 0.74, 0.22, 3.2, 0.2, 0.55, cream)}
-                {range(7).map((j) => (
-                  <group key={j} rotation={[0.32, 0, 0]}>
-                    {box(
-                      j * 0.46 - 1.38,
-                      3.27,
-                      -0.52,
-                      0.46,
-                      0.24,
-                      1.55,
-                      j % 2 ? colors[i] : cream,
-                    )}
-                  </group>
-                ))}
+                {i === 0 &&
+                  range(7).map((j) => (
+                    <group key={j} rotation={[0.32, 0, 0]}>
+                      {box(
+                        j * 0.46 - 1.38,
+                        3.27,
+                        -0.52,
+                        0.46,
+                        0.24,
+                        1.55,
+                        j % 2 ? colors[i] : cream,
+                      )}
+                    </group>
+                  ))}
               </group>
             ))}
             {box(0, 4.55, 3.64, 6.4, 1.42, 0.25, cream)}
             <Sign title={stops[i]} width={6.1} y={4.55} z={3.78} />
-            <group position={[0, 7, 0]}>
-              <Sculpture i={i} />
-            </group>
+            <Landmark i={i} />
           </group>
           {[-6.35, 6.35].map((a) => (
             <group key={a}>
@@ -234,7 +233,19 @@ export const Gallery = memo(function Gallery({
       {box(0, 3, -7, 18, 6, 0.3, c)}
       {box(0, 0.025, 1, 9, 0.04, 7, cream)}
       {box(0, 0.055, 1, 8.6, 0.03, 6.6, c)}
-      <Sign title={stops[i]} width={7} y={4.85} z={-6.82} />
+      <Sign
+        title={
+          [
+            "About " + HERO_BIO.name,
+            "Developer lab",
+            "Career timeline",
+            "Project studio",
+          ][i]
+        }
+        width={7}
+        y={4.85}
+        z={-6.82}
+      />
       {[-1, 1].map((a) => (
         <group key={a}>
           {box(a * 9, 2.6, 0, 0.3, 5.2, 14, cream)}
@@ -261,16 +272,199 @@ export const Gallery = memo(function Gallery({
           {ball(a * 7, 1.6, 3, 1, leaf)}
         </group>
       ))}
-      {[-4, 0, 4].map((x, j) => (
+      {stands(i).map((x, j) => (
         <group key={j} position={[x, 0, -3.4]} onClick={read}>
-          {box(0, 0.64, 0, 2, 1.28, 2, cream)}
-          {box(0, 1.3, 0, 2.14, 0.14, 2.14, ink)}
-          <group position={[0, 2.62, 0]} scale={0.78}>
-            <Sculpture i={(i + j) % 4} />
-          </group>
+          <Exhibit i={i} j={j} />
         </group>
       ))}
       {box(0, 0.04, 6, 3, 0.08, 1, ink)}
     </>
   );
 });
+import { HERO_BIO } from "./data/mansionsData";
+import { SKILL_GATES } from "./data/skills";
+import { PROJECTS } from "./data/projects";
+import { EXPERIENCES } from "./data/experiences";
+
+const exhibits = [
+  [HERO_BIO.name, "Full-stack + 3D", HERO_BIO.location.split(" (")[0]],
+  SKILL_GATES.map((g) => g.skills[0].name),
+  EXPERIENCES.map((e) => e.company),
+  PROJECTS.map((p) => p.title),
+];
+export function stands(i: number) {
+  return exhibits[i].length === 4 ? [-5.7, -1.9, 1.9, 5.7] : [-4, 0, 4];
+}
+function Landmark({ i }: { i: number }) {
+  if (!i)
+    return (
+      <>
+        {[-1, 1].map((a) => (
+          <group
+            key={a}
+            rotation={[0, 0, -a * 0.43]}
+            position={[a * 2.65, 6.7, 0]}
+          >
+            {box(0, 0, 0, 6.1, 0.44, 8, "#a13727")}
+          </group>
+        ))}
+
+        {range(11).map((j) => (
+          <group key={j}>
+            {box(0, 5.65 + j * 0.2, 0, 10 - j * 0.93, 0.23, 7, "#ffb774")}
+          </group>
+        ))}
+        {box(3.4, 7, -1, 1, 3, 1, "#ab5035")}
+        {box(3.4, 8.5, -1, 1.3, 0.3, 1.3, cream)}
+        {[-3, 3].map((x) => (
+          <group key={x} position={[x, 0, 4]}>
+            {box(0, 0.65, 0, 3, 0.45, 0.65, "#ae543a")}
+            {range(6).map((j) => (
+              <group key={j}>
+                {ball(j * 0.47 - 1.2, 1, 0, 0.29, j % 2 ? leaf : "#ffcf24")}
+              </group>
+            ))}
+          </group>
+        ))}
+      </>
+    );
+  if (i === 1)
+    return (
+      <>
+        {[-4, 4].map((x) => (
+          <group key={x} position={[x, 0, 0]}>
+            {box(0, 6.5, 0, 1.2, 2, 2, ink)}
+            {range(4).map((j) => (
+              <group key={j}>
+                {box(0, 6 + j * 0.4, 1, 0.85, 0.15, 0.1, "#79eedf")}
+              </group>
+            ))}
+            {box(0, 8.4, 0, 0.12, 2, 0.12, cream)}
+            {ball(0, 9.4, 0, 0.27, "#ff6540")}
+          </group>
+        ))}
+        {box(0, 6.75, 1, 5.5, 2.8, 0.6, ink)}
+        <Sign title="< / >" width={5} y={6.8} z={1.32} />
+        {range(6).map((j) => (
+          <group key={j}>
+            {box(j * 0.8 - 2, 5.55, 3.8, 0.44, 0.45, 0.3, "#79eedf")}
+          </group>
+        ))}
+      </>
+    );
+  if (i === 2)
+    return (
+      <>
+        {[-4.7, -1.55, 1.55, 4.7].map((x) => (
+          <group key={x} position={[x, 0, 4]}>
+            <mesh position={[0, 2.5, 0]} castShadow>
+              <cylinderGeometry args={[0.25, 0.38, 5, 12]} />
+              <meshStandardMaterial color={cream} />
+            </mesh>
+            {[0.36, 4.95].map((y) => (
+              <group key={y}>{box(0, y, 0, 0.9, 0.45, 0.9, cream)}</group>
+            ))}
+          </group>
+        ))}
+        {box(0, 5.35, 4, 11, 0.45, 1.3, cream)}
+        {box(0, 6.95, 1, 3.7, 3.5, 4, colors[i])}
+        {box(0, 8.8, 1, 4.2, 0.4, 4.4, ink)}
+        <mesh position={[0, 7, 3.1]}>
+          <circleGeometry args={[1.29, 36]} />
+          <meshBasicMaterial color={cream} />
+        </mesh>
+        {box(0, 7.43, 3.17, 0.14, 0.96, 0.1, ink)}
+        {box(0.37, 7, 3.17, 0.85, 0.15, 0.1, ink)}
+      </>
+    );
+  return (
+    <>
+      {box(0, 6.5, 2, 9.5, 2, 0.6, ink)}
+      <Sign title="SHOWROOM" width={8.5} y={6.5} z={2.32} />
+      <group position={[-4.75, 7.55, 2]} rotation={[0, 0, 0.13]}>
+        {box(4.75, 0.32, 0, 9.5, 0.64, 0.7, ink)}
+        {range(9).map((j) => (
+          <group
+            key={j}
+            position={[j + 0.65, 0.32, 0.37]}
+            rotation={[0, 0, -0.5]}
+          >
+            {box(0, 0, 0, 0.45, 0.7, 0.04, cream)}
+          </group>
+        ))}
+      </group>
+      {[-4.7, 4.7].map((x) => (
+        <group key={x}>
+          {range(8).map((j) => (
+            <group key={j}>{ball(x, 0.5 + j * 0.58, 3.65, 0.15, cream)}</group>
+          ))}
+        </group>
+      ))}
+    </>
+  );
+}
+function Exhibit({ i, j }: { i: number; j: number }) {
+  const label = exhibits[i][j];
+  return (
+    <>
+      {box(0, 0.58, 0, 2.85, 1.16, 1.6, cream)}
+      {box(0, 1.2, 0, 3, 0.16, 1.72, ink)}
+      {i === 0 && (
+        <>
+          {box(0, 2.3, 0, 2.6, 2, 0.2, "#955335")}
+          {box(0, 2.3, 0.12, 2.35, 1.74, 0.1, "#ffd294")}
+          {j === 0 ? (
+            <>
+              {ball(0, 2.55, 0.25, 0.41, "#c48057")}
+              {ball(0, 2.84, 0.24, 0.32, ink)}
+              {box(0, 1.85, 0.26, 1.25, 0.6, 0.18, colors[0])}
+            </>
+          ) : (
+            <Sign
+              title={j === 1 ? "Developer" : "California"}
+              y={2.4}
+              z={0.19}
+              width={2.28}
+            />
+          )}
+        </>
+      )}
+      {i === 1 && (
+        <>
+          {box(0, 1.7, 0, 0.28, 0.8, 0.22, ink)}
+          {box(0, 2.4, 0, 2.9, 1.6, 0.22, ink)}
+          {range(4).map((k) => (
+            <group key={k}>
+              {box(
+                -0.95 + k * 0.15,
+                2.9 - k * 0.31,
+                0.13,
+                0.64 + k * 0.23,
+                0.11,
+                0.03,
+                k % 2 ? "#ffb52b" : "#66eada",
+              )}
+            </group>
+          ))}
+          {box(0, 1.32, 0.52, 1.8, 0.09, 0.45, "#7399a7")}
+        </>
+      )}
+      {i === 2 && (
+        <>
+          {box(0, 1.6, 0, 0.22, 0.7, 0.22, ink)}
+          <mesh position={[0, 2.25, 0]} castShadow>
+            <cylinderGeometry args={[0.69, 0.21, 0.9, 12]} />
+            <meshStandardMaterial color="#ffb823" />
+          </mesh>
+          <Sign title={EXPERIENCES[j].period} y={3.24} z={0} width={2.8} />
+        </>
+      )}
+      {i === 3 && (
+        <group position={[0, 2.48, 0]} scale={0.75}>
+          <Sculpture i={j} />
+        </group>
+      )}
+      <Sign title={label} width={2.8} y={0.75} z={0.83} />
+    </>
+  );
+}

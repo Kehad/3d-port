@@ -15,9 +15,10 @@ import {
   ArrowRight,
   X,
 } from "lucide-react";
-import { District, Gallery, street, stops } from "./District";
+import { District, Gallery, street, stops, stands } from "./District";
 import { PlayerRig } from "./components/Characters/PlayerRig";
-import { OnboardingModal } from "./components/Onboarding/OnboardingModal";
+import { Explorer } from "./Explorer";
+import { Hunt, coins } from "./Hunt";
 import { HeroInterior } from "./components/Interiors/HeroInterior";
 import { SkillsInterior } from "./components/Interiors/SkillsInterior";
 import { ExperienceInterior } from "./components/Interiors/ExperienceInterior";
@@ -31,14 +32,14 @@ import { toggleAudio, playMilestoneChime } from "./utils/soundEffects";
 
 const origin = new T.Vector3();
 const modes = ["foot", "bicycle", "car"] as const;
-function valid(x: number, z: number, inside: boolean, r: number) {
+function valid(x: number, z: number, inside: boolean, r: number, room = -1) {
   if (inside)
     return (
       Math.abs(x) < 8.35 &&
       Math.abs(z) < 6.35 &&
       !(z < -4.9 && Math.abs(x) > 3.5) &&
-      ![-4, 0, 4].some(
-        (a) => Math.abs(x - a) < 1.45 && Math.abs(z + 3.4) < 1.45,
+      !stands(room).some(
+        (a) => Math.abs(x - a) < 1.78 && Math.abs(z + 3.4) < 1.45,
       ) &&
       Math.hypot(Math.abs(x) - 7, z - 3) > 1.25
     );
@@ -60,6 +61,7 @@ function Driver({
   config,
   controls,
   inside,
+  room,
   start,
   report,
   paused,
@@ -67,6 +69,7 @@ function Driver({
   config: PlayerCustomization;
   controls: VehicleControlsState;
   inside: boolean;
+  room: number;
   start: number;
   report: (x: number, z: number) => void;
   paused: boolean;
@@ -91,10 +94,11 @@ function Driver({
     );
     const x = p.x + vel.x * dt,
       z = p.z + vel.z * dt;
-    if (valid(x, p.z, inside, radius)) p.x = x;
+    if (valid(x, p.z, inside, radius, room)) p.x = x;
     else vel.x = 0;
-    if (valid(p.x, z, inside, radius)) p.z = z;
+    if (valid(p.x, z, inside, radius, room)) p.z = z;
     else vel.z = 0;
+    if (vel.lengthSq() < 0.0001) vel.setScalar(0);
     const speed = vel.length();
     const rot = rig.current.rotation;
     const diff = Math.atan2(vel.x, vel.z) - rot.y;
@@ -149,12 +153,13 @@ export default function App() {
   const [pos, setPos] = useState([-24, 1]);
   const [fade, setFade] = useState(false);
   const [panel, setPanel] = useState(false);
-  const [edit, setEdit] = useState(false);
+  const [edit, setEdit] = useState(true);
+  const [found, collect] = useState<number[]>([]);
   const [sound, setSound] = useState(false);
   const { controls, setManualControl } = useVehicleControls();
   const inside = room >= 0;
   const near = street.findIndex(
-    (x) => Math.abs(x - pos[0]) < 3.6 && pos[1] < -0.6,
+    (x) => Math.abs(x - pos[0]) < 4.9 && pos[1] < 2.6,
   );
   const exit = inside && pos[1] > 4.6 && Math.abs(pos[0]) < 2;
   const Page = [
@@ -164,13 +169,14 @@ export default function App() {
     ProjectInterior,
   ][room];
   function travel(i: number, enter = false) {
-    if (fade) return;
+    if (fade || edit) return;
     setFade(true);
     playMilestoneChime();
     window.setTimeout(() => {
       setSpawn({ x: street[i], id: spawn.id + 1 });
       setPos([street[i], 1]);
       setRoom(enter ? i : -1);
+      collect([]);
       window.setTimeout(() => setFade(false), 140);
     }, 320);
   }
@@ -180,8 +186,10 @@ export default function App() {
       else setPanel(true);
     } else if (near >= 0) travel(near, true);
   }
+  // Handle interactions before movement listeners can trigger a render.
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (edit && e.code === "Escape") setEdit(false);
       if (edit || fade || e.repeat) return;
       if (e.code === "Escape") {
         if (panel) setPanel(false);
@@ -193,9 +201,9 @@ export default function App() {
           (e.code === "Space" && e.target === document.body))
       )
         interact();
-    }
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    }     
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
   });
   return (
     <main className="tour">
@@ -219,24 +227,39 @@ export default function App() {
           shadow-normalBias={0.035}
         />
         {inside ? (
-          <Gallery i={room} read={() => setPanel(true)} />
+          <>
+            <Gallery i={room} read={() => setPanel(true)} />
+            {room === 0 && <Hunt found={found} />}
+          </>
         ) : (
-          <District visit={travel} />
+          <District visit={(i) => travel(i, true)} />
         )}
         <Driver
+          room={room}
           key={spawn.id}
           paused={fade || panel || edit}
           start={spawn.x}
           inside={inside}
           controls={controls}
           config={config}
-          report={(x, z) => setPos([x, z])}
+          report={(x, z) => {
+            if (x !== pos[0] || z !== pos[1]) setPos([x, z]);
+            if (room === 0 && !panel && !edit && !fade) {
+              const hit = coins.findIndex(
+                ([a, b]) => Math.hypot(x - a, z - b) < 0.88,
+              );
+              if (hit >= 0 && !found.includes(hit)) {
+                collect([...found, hit]);
+                playMilestoneChime();
+              }
+            }
+          }}
         />
       </Canvas>
       <header className="dock brand">
-        <b>AC</b>
+        <b>Kehad</b>
         <div>
-          Alex Chen<small>SPATIAL ENGINEER</small>
+          Kehinde Adgun<small>Developer</small>
         </div>
       </header>
       <nav className="dock places">
@@ -369,6 +392,17 @@ export default function App() {
           <MapPin /> WASD or arrows to move
         </div>
       )}
+      {room === 0 && (
+        <div className="dock quest">
+          {found.length === coins.length ? (
+            <button onClick={() => travel(0, true)}>
+              ★ All stars found! Play again
+            </button>
+          ) : (
+            "★ Walk to the stars · " + found.length + " / " + coins.length
+          )}
+        </div>
+      )}
       {panel && (
         <div className="reader">
           <section>
@@ -384,21 +418,28 @@ export default function App() {
         </div>
       )}
       {edit && (
-        <>
-          <OnboardingModal
-            onConfirm={(c) => {
-              setConfig(c);
-              setEdit(false);
-              if (!inside) travel(street.indexOf(spawn.x));
-            }}
-          />
-          <button
-            className="close fixed top-2 right-2 z-[9999]"
-            onClick={() => setEdit(false)}
-          >
-            <X />
-          </button>
-        </>
+        <Explorer
+          config={config}
+          close={() => setEdit(false)}
+          save={(c) => {
+            setConfig(c);
+            setEdit(false);
+            if (
+              !inside &&
+              !valid(
+                pos[0],
+                pos[1],
+                false,
+                c.locomotion === "car"
+                  ? 1.85
+                  : c.locomotion === "foot"
+                    ? 0.42
+                    : 1,
+              )
+            )
+              travel(street.indexOf(spawn.x));
+          }}
+        />
       )}
       <div
         className="wipe"
