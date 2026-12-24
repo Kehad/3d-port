@@ -52,25 +52,25 @@ export const MANSION_WAYPOINTS: MansionWaypoint[] = [
 ];
 
 export const HERO_BIO = {
-  name: 'Alex Chen',
-  headline: 'Full-Stack & Spatial 3D Systems Engineer',
-  location: 'San Francisco, CA (Open to Remote / Hybrid)',
+  name: 'Kehinde Adigun',
+  headline: 'Full-Stack Developer',
+  location: 'Ife Nigeria (Open to Remote / Hybrid)',
   summary:
-    'Creative software engineer with 5+ years of experience engineering high-performance WebGL/WebGPU applications, distributed cloud microservices, and interactive spatial interfaces. Passionate about bridging graphical computing, real-time physics, and resilient system architectures.',
+    "I'm Kehinde Adigun, a Full Stack Developer dedicated to crafting immersive digital experiences and robust back-end systems. My journey is fueled by a passion for clean code and futuristic designs.",
   philosophy:
     'Building software at the intersection of game engine performance, web accessibility, and robust full-stack reliability.',
   socials: {
-    github: 'https://github.com',
-    linkedin: 'https://linkedin.com',
-    email: 'alex.chen.dev@example.com',
-    twitter: 'https://twitter.com',
+    github: 'https://github.com/Kehad',
+    linkedin: 'https://www.linkedin.com/in/kehinde-adigun-/',
+    email: 'keahnney01@gmail.com',
+    twitter: 'https://x.com/devkehad',
   },
   resumeUrl: '#resume-download',
   stats: [
     { label: 'Years Experience', value: '5+' },
-    { label: 'Production Apps', value: '18+' },
-    { label: 'Awwwards / Honors', value: '4x' },
-    { label: 'Open Source Stars', value: '1.2K' },
+    { label: 'Production Apps', value: '1' },
+    // { label: 'Awwwards / Honors', value: '4x' },
+    // { label: 'Open Source Stars', value: '1.2K' },
   ],
 };
 

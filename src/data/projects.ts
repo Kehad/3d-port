@@ -2,58 +2,165 @@ import { ProjectItem } from '../types/portfolio';
 
 export const PROJECTS: ProjectItem[] = [
   {
-    id: 'proj-hyperdrive',
+    id: 'proj-taxnaija',
     bayNumber: 1,
-    title: 'HyperDrive XR',
-    subtitle: 'Real-time WebGPU Procedural Vehicle Simulator',
-    progress: 0.79,
-    accentColor: '#38bdf8', // Neon Sky
+    title: 'TaxNaija',
+    subtitle: '2026 Nigerian Tax Reform Calculator & Compliance Platform',
+    progress: 0.78,
+    accentColor: '#10b981', // Emerald
     hologramType: 'torus',
     description:
-      'High-performance browser-based vehicle dynamics simulation with procedural infinite highway generation, volumetric atmospheric lighting, and WebGPU compute particles running at steady 60 FPS on mobile.',
+      "Specialized tax calculator and compliance platform built for Nigeria's 2026 tax reforms. Helps individuals and businesses instantly estimate tax liability, apply statutory deductions like rent and pension, and understand effective tax rates.",
     metrics: [
-      { label: 'Render Target', value: 'WebGPU 60fps' },
-      { label: 'Concurrent Particles', value: '250,000' },
+      { label: 'Category', value: 'Tax & Finance' },
+      { label: 'Target Year', value: '2026 Reforms' },
     ],
-    techStack: ['WebGPU', 'Three.js', 'TypeScript', 'GLSL', 'Rapier Physics', 'React'],
-    liveUrl: 'https://example.com/hyperdrive',
-    githubUrl: 'https://github.com/example/hyperdrive-xr',
+    techStack: ['React', 'TypeScript', 'Tailwind CSS'],
+    liveUrl: 'https://taxnaija.onrender.com/',
+    githubUrl: 'https://github.com/Kehad',
   },
   {
-    id: 'proj-aethercloud',
+    id: 'proj-piccon',
     bayNumber: 2,
-    title: 'AetherCloud Engine',
-    subtitle: 'Distributed Systems Telemetry & 3D Topology Mesh',
-    progress: 0.86,
-    accentColor: '#a855f7', // Electric Violet
+    title: 'Piccon',
+    subtitle: 'Design & Logo Originality Verification Tool',
+    progress: 0.80,
+    accentColor: '#38bdf8', // Neon Sky
     hologramType: 'cube',
     description:
-      'Spatial 3D observability console for distributed Kubernetes clusters. Renders real-time node network topologies, live traffic packet tracing, and automated bottleneck mitigation through an intuitive 3D cluster diagram.',
+      'Platform for comparing designs and logos to verify uniqueness against a comprehensive database, using comparison algorithms to help creators avoid copyright issues.',
     metrics: [
-      { label: 'Network Throughput', value: '1.2M req/s' },
-      { label: 'Mean TT-Mitigate', value: '-68%' },
+      { label: 'Category', value: 'Design Tool' },
+      { label: 'Core Feature', value: 'Similarity Check' },
     ],
-    techStack: ['Go', 'gRPC', 'React 18', 'R3F', 'GraphQL', 'Docker', 'TimescaleDB'],
-    liveUrl: 'https://example.com/aethercloud',
-    githubUrl: 'https://github.com/example/aether-cloud',
+    techStack: ['React', 'Node.js', 'TypeScript', 'Tailwind CSS'],
+    liveUrl: 'https://piccon.onrender.com/',
+    githubUrl: 'https://github.com/Kehad',
   },
   {
-    id: 'proj-neuralsplat',
+    id: 'proj-artisanhub',
     bayNumber: 3,
-    title: 'NeuralSplat 3D',
-    subtitle: 'AI Gaussian Splatting & Spatial Reconstruction Studio',
-    progress: 0.93,
-    accentColor: '#10b981', // Emerald Ray
+    title: 'ArtisanHub',
+    subtitle: 'All-in-One Artisan Business & Portfolio Mobile Platform',
+    progress: 0.82,
+    accentColor: '#f59e0b', // Amber
     hologramType: 'cylinder',
     description:
-      'Browser native 3D Gaussian Splatting viewer and progressive radiance field editor. Enables instant radiance field training from video captures with multi-view point cloud synthesis in under 4 minutes.',
+      'Comprehensive mobile platform empowering artisans with tools for business management, portfolio showcasing, job connections, and skills training.',
     metrics: [
-      { label: 'Splat Density', value: '1.8M Splats' },
-      { label: 'Web Load Time', value: '1.4s' },
+      { label: 'Category', value: 'Mobile Platform' },
+      { label: 'Core Modules', value: '4 Tools' },
     ],
-    techStack: ['Rust / Wasm', 'WebGPU', 'PyTorch', 'Next.js', 'Tailwind', 'Three.js'],
-    liveUrl: 'https://example.com/neuralsplat',
-    githubUrl: 'https://github.com/example/neural-splat-3d',
+    techStack: ['React Native', 'Expo', 'Node.js', 'Express'],
+    liveUrl: '',
+    githubUrl: 'https://github.com/Kehad',
+  },
+  {
+    id: 'proj-tictactoe',
+    bayNumber: 4,
+    title: 'Tic Tac Toe',
+    subtitle: 'Real-Time Multiplayer & Local Strategy Game',
+    progress: 0.84,
+    accentColor: '#a855f7', // Electric Violet
+    hologramType: 'torus',
+    description:
+      'Interactive two-player strategy game supporting both local pass-and-play and real-time online multiplayer modes.',
+    metrics: [
+      { label: 'Category', value: 'Game' },
+      { label: 'Play Modes', value: 'Local & Online' },
+    ],
+    techStack: ['JavaScript', 'HTML5', 'CSS3', 'WebSockets'],
+    liveUrl: 'https://xo-game-a1z0.onrender.com',
+    githubUrl: 'https://github.com/Kehad',
+  },
+  {
+    id: 'proj-adbooks',
+    bayNumber: 5,
+    title: 'Adboöks',
+    subtitle: 'Curated Romance Novel E-Commerce Storefront',
+    progress: 0.86,
+    accentColor: '#ec4899', // Pink
+    hologramType: 'cube',
+    description:
+      'Subsidiary storefront of Adlife dedicated to showcasing and selling top 10 romance novels while seamlessly integrating parent company branding.',
+    metrics: [
+      { label: 'Category', value: 'E-Commerce' },
+      { label: 'Catalog Focus', value: 'Top 10 Picks' },
+    ],
+    techStack: ['React', 'Tailwind CSS', 'JavaScript'],
+    liveUrl: 'https://adbook.onrender.com/',
+    githubUrl: 'https://github.com/Kehad',
+  },
+  {
+    id: 'proj-kadee',
+    bayNumber: 6,
+    title: 'Kadee',
+    subtitle: 'Responsive Men & Women Online Fashion Boutique',
+    progress: 0.88,
+    accentColor: '#f97316', // Orange
+    hologramType: 'cylinder',
+    description:
+      'Online fashion boutique for men and women featuring streamlined authentication, detailed product pages, and a responsive shopping cart experience across devices.',
+    metrics: [
+      { label: 'Category', value: 'Boutique' },
+      { label: 'Experience', value: 'Mobile-First' },
+    ],
+    techStack: ['React', 'Next.js', 'Tailwind CSS'],
+    liveUrl: 'https://kadee.onrender.com/',
+    githubUrl: 'https://github.com/Kehad',
+  },
+  {
+    id: 'proj-staticexchnge',
+    bayNumber: 7,
+    title: 'Static Exchnge',
+    subtitle: 'Decentralized Crypto Trading & Rewards Interface',
+    progress: 0.90,
+    accentColor: '#6366f1', // Indigo
+    hologramType: 'torus',
+    description:
+      'Decentralized cryptocurrency platform interface designed for exploring digital assets, earning opportunities, and community reward contests.',
+    metrics: [
+      { label: 'Category', value: 'Crypto' },
+      { label: 'Features', value: 'Trade & Earn' },
+    ],
+    techStack: ['React', 'TypeScript', 'Tailwind CSS'],
+    liveUrl: 'https://static-exchnge.onrender.com/',
+    githubUrl: 'https://github.com/Kehad',
+  },
+  {
+    id: 'proj-quotegenerator',
+    bayNumber: 8,
+    title: 'Kehad Quote Generator',
+    subtitle: 'Dynamic Daily Wisdom & Motivation App',
+    progress: 0.92,
+    accentColor: '#14b8a6', // Teal
+    hologramType: 'cube',
+    description:
+      'Dynamic web application delivering an endless stream of curated quotes for daily motivation and reflection, complete with local favorites and quick sharing.',
+    metrics: [
+      { label: 'Category', value: 'Utility' },
+      { label: 'Feed', value: 'Instant Quotes' },
+    ],
+    techStack: ['React', 'TypeScript', 'CSS3'],
+    liveUrl: 'https://kehad-quotes-generator.onrender.com/',
+    githubUrl: 'https://github.com/Kehad',
+  },
+  {
+    id: 'proj-calculator',
+    bayNumber: 9,
+    title: 'Kehad Calculator',
+    subtitle: 'Responsive Everyday Online Arithmetic Utility',
+    progress: 0.94,
+    accentColor: '#06b6d4', // Cyan
+    hologramType: 'cylinder',
+    description:
+      'Clean, versatile online calculator built for fast and reliable arithmetic calculations for students and professionals.',
+    metrics: [
+      { label: 'Category', value: 'Utility' },
+      { label: 'Precision', value: 'Instant Eval' },
+    ],
+    techStack: ['HTML5', 'CSS3', 'JavaScript'],
+    liveUrl: 'https://kehad-calculator.onrender.com/',
+    githubUrl: 'https://github.com/Kehad',
   },
 ];
-
