@@ -383,3 +383,197 @@
     top: 58px;
   }
 }
+.toolchain {
+  max-width: 700px;
+  margin: auto;
+  text-align: center;
+  color: #fff6df;
+  padding-top: 2vh;
+}
+.toolchain h2 {
+  font-size: clamp(18px, 4vw, 32px);
+  font-weight: 900;
+}
+.toolchain output {
+  display: block;
+  color: #84e5d7;
+  margin: 12px 0 24px;
+  font: 600 18px monospace;
+}
+.keys {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(4px, 1vw, 12px);
+  padding: 2%;
+  border-radius: 18px;
+  background: #070f20;
+  transform: perspective(900px) rotateX(6deg);
+}
+.keys button {
+  display: grid;
+  place-items: center;
+  padding: 7% 0;
+  min-height: 45px;
+  height: min(12vw, 12vh, 98px);
+  background: #202d45;
+  border: 1px solid #42516a;
+  border-radius: 10px;
+  box-shadow: 0 5px #35445e;
+  font: bold clamp(10px, 2vw, 16px) monospace;
+  transition: 0.15s;
+}
+.keys button:hover,
+.keys button[aria-pressed="true"] {
+  border-color: #62e6c2;
+  transform: translateY(4px);
+  box-shadow: 0 1px #62e6c2;
+}
+.keys svg {
+  width: min(6vw, 6vh, 42px);
+}
+.office {
+  bottom: 26px;
+  right: 22px;
+  padding: 14px;
+  background: #ffe09d;
+}
+.monitor {
+  position: absolute;
+  inset: 12% 13%;
+  background: #101d34;
+  color: #fff6df;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  border: 10px solid #283851;
+  box-shadow: 0 18px 80px #09122399;
+  border-radius: 26px;
+  gap: 2vh;
+  padding: 14px;
+}
+.monitor small {
+  color: #62e6c2;
+  letter-spacing: 0.2em;
+}
+.monitor time {
+  font-size: clamp(26px, 7vw, 96px);
+  font-variant-numeric: tabular-nums;
+}
+.monitor blockquote {
+  font: italic clamp(15px, 2.4vw, 32px) Georgia;
+  color: #ffb26d;
+}
+.monitor button {
+  background: #fff6df;
+  color: #1a283c;
+  border-radius: 12px;
+  padding: 12px;
+}
+.tools button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.chart {
+  flex-direction: column;
+  width: 235px;
+}
+.chart button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px;
+}
+.atlas {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #142b45aa;
+  z-index: 3;
+}
+.atlas .chart {
+  position: static;
+  width: min(92vw, 95vh, 840px);
+  padding: 14px;
+  gap: 8px;
+}
+.atlas .chart svg,
+.chart svg {
+  width: 100%;
+  height: auto;
+}
+@media (max-width: 1000px) {
+  .tools small {
+    display: none;
+  }
+  .chart {
+    width: 162px;
+  }
+}
+@media (max-width: 620px) {
+  .tools button {
+    padding: 7px;
+  }
+  .brand {
+    font-size: 13px;
+    gap: 5px;
+    padding: 4px;
+  }
+  .brand b {
+    padding: 8px;
+  }
+  .chart:not(.atlas .chart) {
+    width: 118px;
+  }
+  .hint {
+    bottom: 153px;
+  }
+  .office {
+    right: 10px;
+    bottom: 60px;
+  }
+  .monitor {
+    inset: 8% 3%;
+  }
+  .quest {
+    top: 128px;
+  }
+}
+@media (max-height: 520px) {
+  .chart:not(.atlas .chart) {
+    width: 120px;
+  }
+  .monitor {
+    inset: 2%;
+  }
+  .quest {
+    top: 62px;
+  }
+  .office {
+    bottom: 70px;
+  }
+}
+
+.chart button svg, .atlas .chart button svg {width:18px;height:18px}
+@media(min-width:871px) and (max-width:1040px){.places{top:94px}.quest{top:160px}}
+
+.indoors .places{top:24px;left:24px;transform:none}
+.indoors .brand,.seated .quest,.seated .pad,.seated .tools,.seated .places{display:none}
+.indoors .quest{top:auto;bottom:25px;left:24px;transform:none}
+.indoors .pad{bottom:85px}
+.reader section:has(.toolchain){position:relative;padding:14px}
+.reader section:has(.toolchain) .close{position:absolute;right:10px;top:10px;z-index:1}
+.toolchain{padding-top:0}
+.toolchain output{margin:6px 0 10px}
+.keys button{height:min(12vw,11vh,98px);padding:3% 0}
+@media(max-width:670px){
+.indoors .places{top:8px;left:8px;font-size:12px}
+.indoors .quest{left:8px;bottom:12px;font-size:11px}
+.indoors .hint{bottom:110px}
+.indoors .pad{left:8px;bottom:56px}
+.indoors .office{bottom:13px;font-size:11px;padding:10px}
+.toolchain h2{text-align:left;font-size:16px}
+}
+@media(max-height:500px){.keys{gap:5px;padding:5px}.keys button{min-height:36px}.toolchain h2{font-size:16px}.toolchain output{font-size:13px;margin:4px}}

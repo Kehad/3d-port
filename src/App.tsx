@@ -1,3 +1,8 @@
+import { HERO_BIO } from "./data/mansionsData";
+import { Monitor } from "./Desk";
+import { harbor } from "./Harbor";
+import { AvatarModel } from "./components/Characters/AvatarModel";
+import { Camera, Map as MapIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as T from "three";
@@ -38,6 +43,7 @@ function valid(x: number, z: number, inside: boolean, r: number, room = -1) {
       Math.abs(x) < 8.35 &&
       Math.abs(z) < 6.35 &&
       !(z < -4.9 && Math.abs(x) > 3.5) &&
+      !(room === 1 && Math.abs(x) < 4.05 && Math.abs(z + 3.4) < 1.55) &&
       !stands(room).some(
         (a) => Math.abs(x - a) < 1.78 && Math.abs(z + 3.4) < 1.45,
       ) &&
@@ -46,7 +52,9 @@ function valid(x: number, z: number, inside: boolean, r: number, room = -1) {
   return (
     Math.abs(x) < 37 - r &&
     z > -5.3 + r &&
-    z < 17 - r &&
+    (z < 35 - r || (Math.abs(x) < 2.5 - r && z < 43 - r)) &&
+    Math.hypot(x + 23, z - 21) > 2.52 + r &&
+    ![9, 17, 25].some((a) => Math.hypot(x - a, z - 21) < 0.5 + r) &&
     !street.some((a) => {
       const d = Math.abs(a - x);
       return (
@@ -63,6 +71,9 @@ function Driver({
   inside,
   room,
   start,
+  startZ,
+  view,
+  seated,
   report,
   paused,
 }: {
@@ -71,6 +82,9 @@ function Driver({
   inside: boolean;
   room: number;
   start: number;
+  startZ: number;
+  view: number;
+  seated: boolean;
   report: (x: number, z: number) => void;
   paused: boolean;
 }) {
@@ -92,6 +106,11 @@ function Driver({
       input.multiplyScalar(paused ? 0 : max),
       1 - Math.exp(-dt * (mode === "foot" ? 16 : 9)),
     );
+    if (seated) {
+      vel.setScalar(0);
+      p.set(0, 0.32, -2.25);
+      rig.current.rotation.y = Math.PI;
+    }
     const x = p.x + vel.x * dt,
       z = p.z + vel.z * dt;
     if (valid(x, p.z, inside, radius, room)) p.x = x;
@@ -115,29 +134,58 @@ function Driver({
     const scale =
       (inside ? 0.75 : 1) *
       Math.max(1, Math.min(1.55, size.height / size.width));
-    const target = new T.Vector3(
+    let target = new T.Vector3(
       p.x + vel.x * 0.16,
       12 * scale,
       p.z + 15 * scale - 2 + vel.z * 0.16,
     );
-    camera.position.lerp(target, ready.current ? 1 - Math.exp(-dt * 6) : 1);
-    camera.rotation.set(-0.675, 0, 0);
+    let pitch = room===1 ? -0.515 : inside ? -0.59 : -0.675;
+    if (view === 1) {
+      target.set(p.x, 6 * scale, p.z + 9 * scale);
+      pitch = -0.49;
+    }
+    if (view === 2) {
+      target.set(p.x, (inside ? 18 : 32) * scale, p.z + 1);
+      pitch = -1.52;
+    }
+    if (seated) {
+      target.set(1.82, 2.52, .72);
+      pitch = -0.29;
+    }
+    const ease = ready.current ? 1 - Math.exp(-dt * 6) : 1;
+    camera.position.lerp(target, ease);
+    camera.rotation.order = "YXZ";
+    camera.rotation.y = T.MathUtils.lerp(
+      camera.rotation.y,
+      seated ? 0.42 : 0,
+      ease,
+    );
+    camera.rotation.x = T.MathUtils.lerp(camera.rotation.x, pitch, ease);
     ready.current = true;
   });
   return (
     <group
       ref={rig}
-      position={[inside ? 0 : start, 0.09, inside ? 3 : 1]}
+      position={[inside ? 0 : start, 0.09, inside ? 3 : startZ]}
       rotation={[0, inside ? Math.PI : 1.22, 0]}
     >
-      <PlayerRig
-        {...config}
-        locomotion={mode}
-        position={origin}
-        rotationY={0}
-        speed={motion[0]}
-        steeringAngle={motion[1]}
-      />
+      {seated ? (
+        <AvatarModel
+          gender={config.gender}
+          hairColor={config.hairColor}
+          outfitColor={config.outfitColor}
+          pose="driving"
+        />
+      ) : (
+        <PlayerRig
+          {...config}
+          locomotion={mode}
+          position={origin}
+          rotationY={0}
+          speed={motion[0]}
+          steeringAngle={motion[1]}
+        />
+      )}
     </group>
   );
 }
@@ -148,8 +196,22 @@ export default function App() {
     outfitColor: "#ff6037",
     hairColor: "#382720",
   });
+  const [view, changeView] = useState(0);
+  const [map, showMap] = useState(false);
+  const [desk, setDesk] = useState<"off" | "screen" | "seat">("off");
+  function cycle() {
+    changeView((v) => (v + 1) % 3);
+  }
+  function office() {
+    if(panel||edit||fade)return;
+    setDesk((v) => (v === "screen" ? "seat" : "screen"));
+  }
+  function stand() {
+    setDesk("off");
+    setSpawn((s) => ({ ...s, id: s.id + 1 }));
+  }
   const [room, setRoom] = useState(-1);
-  const [spawn, setSpawn] = useState({ x: -24, id: 0 });
+  const [spawn, setSpawn] = useState({ x: -24, z: 1, id: 0 });
   const [pos, setPos] = useState([-24, 1]);
   const [fade, setFade] = useState(false);
   const [panel, setPanel] = useState(false);
@@ -168,19 +230,25 @@ export default function App() {
     ExperienceInterior,
     ProjectInterior,
   ][room];
-  function travel(i: number, enter = false) {
+  function travel(i: number, enter = false, x = street[i], z = 1) {
     if (fade || edit) return;
+    showMap(false);
+    setDesk("off");
     setFade(true);
     playMilestoneChime();
     window.setTimeout(() => {
-      setSpawn({ x: street[i], id: spawn.id + 1 });
-      setPos([street[i], 1]);
+      setSpawn({ x, z, id: spawn.id + 1 });
+      setPos([x, z]);
       setRoom(enter ? i : -1);
       collect([]);
       window.setTimeout(() => setFade(false), 140);
     }, 320);
   }
   function interact() {
+    if (desk !== "off") {
+      stand();
+      return;
+    }
     if (inside) {
       if (exit) travel(room);
       else setPanel(true);
@@ -191,6 +259,37 @@ export default function App() {
     function key(e: KeyboardEvent) {
       if (edit && e.code === "Escape") setEdit(false);
       if (edit || fade || e.repeat) return;
+      if (!panel && !inside && e.code === "KeyM") {
+        showMap((v) => !v);
+        return;
+      }
+      if (map) {
+        if (e.code === "Escape") showMap(false);
+        return;
+      }
+      if (!panel && room === 0 && e.code === "KeyO") {
+        office();
+        return;
+      }
+      if (desk !== "off") {
+        if (
+          e.code === "Escape" ||
+          e.code === "KeyE" ||
+          [
+            "KeyW",
+            "KeyA",
+            "KeyS",
+            "KeyD",
+            "ArrowUp",
+            "ArrowDown",
+            "ArrowRight",
+            "ArrowLeft",
+          ].includes(e.code)
+        )
+          stand();
+        return;
+      }
+      if (!panel && e.code === "KeyC") cycle();
       if (e.code === "Escape") {
         if (panel) setPanel(false);
         else if (inside) travel(room);
@@ -201,12 +300,12 @@ export default function App() {
           (e.code === "Space" && e.target === document.body))
       )
         interact();
-    }     
+    }
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   });
   return (
-    <main className="tour">
+    <main className={"tour"+(inside?" indoors":"")+(desk!=="off"?" seated":"")}>
       <Canvas
         shadows
         dpr={[1, 1.6]}
@@ -228,7 +327,7 @@ export default function App() {
         />
         {inside ? (
           <>
-            <Gallery i={room} read={() => setPanel(true)} />
+            <Gallery sit={office} i={room} read={() => setPanel(true)} />
             {room === 0 && <Hunt found={found} />}
           </>
         ) : (
@@ -237,14 +336,17 @@ export default function App() {
         <Driver
           room={room}
           key={spawn.id}
-          paused={fade || panel || edit}
+          view={view}
+          startZ={spawn.z}
+          seated={desk !== "off"}
+          paused={fade || panel || edit || map || desk !== "off"}
           start={spawn.x}
           inside={inside}
           controls={controls}
           config={config}
           report={(x, z) => {
             if (x !== pos[0] || z !== pos[1]) setPos([x, z]);
-            if (room === 0 && !panel && !edit && !fade) {
+            if (desk === "off" && room === 0 && !panel && !edit && !fade) {
               const hit = coins.findIndex(
                 ([a, b]) => Math.hypot(x - a, z - b) < 0.88,
               );
@@ -259,7 +361,7 @@ export default function App() {
       <header className="dock brand">
         <b>Kehad</b>
         <div>
-          Kehinde Adgun<small>Developer</small>
+          {HERO_BIO.name}<small>Developer</small>
         </div>
       </header>
       <nav className="dock places">
@@ -269,7 +371,7 @@ export default function App() {
           stops.map((s, i) => (
             <button
               key={s}
-              className={Math.abs(street[i] - pos[0]) < 8 ? "chosen" : ""}
+              className={pos[1]<9 && Math.abs(street[i] - pos[0]) < 8 ? "chosen" : ""}
               onClick={() => travel(i)}
             >
               {s}
@@ -278,6 +380,14 @@ export default function App() {
         )}
       </nav>
       <div className="dock tools">
+        <button
+          title="C - Switch camera"
+          aria-label="Switch camera"
+          onClick={cycle}
+        >
+          <Camera />
+          <small>{["Follow", "Close", "Aerial"][view]}</small>
+        </button>
         <button aria-label="Customize character" onClick={() => setEdit(true)}>
           <UserRound />
         </button>
@@ -318,44 +428,76 @@ export default function App() {
               </button>
             ))}
           </div>
-          <div className="chart dock">
-            <svg viewBox="-40 -14 80 35">
-              <path
-                d="M-32 0H32V12H-32Z M0 0V12"
-                stroke="#fff9dc"
-                strokeWidth="3"
-                fill="none"
-              />
-              {street.map((x, i) => (
-                <g key={i} onClick={() => travel(i)} cursor="pointer">
-                  <rect
-                    x={x - 5}
-                    y={-10}
-                    width="10"
-                    height="7"
-                    rx="1"
-                    fill="#29394a"
-                  />
-                  <text
-                    x={x}
-                    y={-5}
-                    fontSize="4.6"
-                    fill="white"
-                    textAnchor="middle"
+          <div className={map ? "atlas" : ""}>
+            <div className="chart dock">
+              <button onClick={() => showMap(!map)} aria-label="Toggle map">
+                <MapIcon />
+                {map ? "Close map" : "Map (M)"}
+              </button>
+              <svg viewBox="-40 -14 80 59">
+                <path
+                  d="M-32 0H32V30H-32Z M0 0V35 M-32 12H32"
+                  stroke="#fff9dc"
+                  strokeWidth="3"
+                  fill="none"
+                />
+                {street.map((x, i) => (
+                  <g key={i} onClick={() => travel(i)} cursor="pointer">
+                    <rect
+                      x={x - (map ? 7.5 : 5)}
+                      y={-10}
+                      width={map ? 15 : 10}
+                      height="7"
+                      rx="1"
+                      fill="#29394a"
+                    />
+                    <text
+                      x={x}
+                      y={-5}
+                      fontSize={map ? 2.35 : 4.6}
+                      fill="white"
+                      textAnchor="middle"
+                    >
+                      {map ? stops[i] : i + 1}
+                    </text>
+                  </g>
+                ))}
+                {harbor.map((h, j) => (
+                  <g
+                    key={h.name}
+                    cursor="pointer"
+                    onClick={() => travel(0, false, h.x, h.z)}
                   >
-                    {i + 1}
-                  </text>
-                </g>
-              ))}
-              <circle
-                cx={pos[0]}
-                cy={pos[1]}
-                r="2.6"
-                fill="#ff542c"
-                stroke="white"
-                strokeWidth="1"
-              />
-            </svg>
+                    <rect
+                      x={h.x - 11}
+                      y={32}
+                      width={22}
+                      height={6}
+                      rx={2}
+                      fill="#21596a"
+                    />
+                    <text
+                      x={h.x}
+                      y={36}
+                      textAnchor="middle"
+                      fontSize={3}
+                      fill="white"
+                    >
+                      {h.name}
+                    </text>
+                  </g>
+                ))}
+                <circle
+                  cx={pos[0]}
+                  cy={pos[1]}
+                  r="2.6"
+                  fill="#ff542c"
+                  stroke="white"
+                  strokeWidth="1"
+                />
+              </svg>
+              {map && <p>Select a destination to travel there</p>}
+            </div>
           </div>
         </>
       )}
@@ -381,11 +523,13 @@ export default function App() {
       {inside || near >= 0 ? (
         <button className="dock hint" onClick={interact}>
           <kbd>E</kbd>
-          {exit
-            ? "Exit"
-            : inside
-              ? "Explore " + stops[room]
-              : "Enter " + stops[near]}
+          {desk !== "off"
+            ? "Stand up"
+            : exit
+              ? "Exit"
+              : inside
+                ? "Explore " + stops[room]
+                : "Enter " + stops[near]}
         </button>
       ) : (
         <div className="dock hint">
@@ -403,6 +547,12 @@ export default function App() {
           )}
         </div>
       )}
+      {room === 0 && (
+        <button className="dock office" onClick={office}>
+          O / {desk === "off" ? "Sit at computer" : "View screen"}
+        </button>
+      )}
+      {desk === "screen" && <Monitor close={office} />}
       {panel && (
         <div className="reader">
           <section>
@@ -437,7 +587,7 @@ export default function App() {
                     : 1,
               )
             )
-              travel(street.indexOf(spawn.x));
+              travel(0, false, spawn.x, spawn.z);
           }}
         />
       )}

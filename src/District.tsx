@@ -1,3 +1,6 @@
+import { Harbor } from "./Harbor";
+import { Keyboard3D } from "./components/Interiors/SkillsInterior";
+import { Desk } from "./Desk";
 import { memo, useMemo } from "react";
 import { Float } from "@react-three/drei";
 import * as T from "three";
@@ -107,8 +110,8 @@ export const District = memo(function District({
   return (
     <>
       <color attach="background" args={["#88dce0"]} />
-      {box(0, -1, 0, 77, 1.8, 36, "#ffcc87")}
-      {box(0, -0.13, 0, 76, 0.18, 35, "#abd769")}
+      {box(0, -1, 9, 77, 1.8, 54, "#ffcc87")}
+      {box(0, -0.13, 9, 76, 0.18, 53, "#abd769")}
       {box(0, -1.05, 0, 220, 0.15, 180, "#44bfc9")}
       {range(90).map((i) => (
         <group
@@ -128,7 +131,8 @@ export const District = memo(function District({
           ))}
         </group>
       ))}
-      {[0, 12].map((z) => (
+      <Harbor />
+      {[0, 12, 30].map((z) => (
         <group key={z} position={[0, 0, z]}>
           {box(0, 0, 0, 70, 0.1, 6, "#596071")}
           {range(31).map((j) => (
@@ -217,9 +221,11 @@ export const District = memo(function District({
 export const Gallery = memo(function Gallery({
   i,
   read,
+  sit,
 }: {
   i: number;
   read: () => void;
+  sit: () => void;
 }) {
   const c = colors[i];
   return (
@@ -272,27 +278,36 @@ export const Gallery = memo(function Gallery({
           {ball(a * 7, 1.6, 3, 1, leaf)}
         </group>
       ))}
-      {stands(i).map((x, j) => (
-        <group key={j} position={[x, 0, -3.4]} onClick={read}>
-          <Exhibit i={i} j={j} />
+      {i === 1 && (
+        <group onClick={read}>
+          <Keyboard3D />
         </group>
-      ))}
+      )}
+      {i === 0 && <Desk sit={sit} />}
+      {stands(i).map((x, j) =>
+        i === 0 && x === 0 ? null : (
+          <group key={j} position={[x, 0, -3.4]} onClick={read}>
+            <Exhibit i={i} j={j} />
+          </group>
+        ),
+      )}
       {box(0, 0.04, 6, 3, 0.08, 1, ink)}
     </>
   );
 });
 import { HERO_BIO } from "./data/mansionsData";
-import { SKILL_GATES } from "./data/skills";
+
 import { PROJECTS } from "./data/projects";
 import { EXPERIENCES } from "./data/experiences";
 
 const exhibits = [
   [HERO_BIO.name, "Full-stack + 3D", HERO_BIO.location.split(" (")[0]],
-  SKILL_GATES.map((g) => g.skills[0].name),
+  [],
   EXPERIENCES.map((e) => e.company),
   PROJECTS.map((p) => p.title),
 ];
 export function stands(i: number) {
+  if (i === 1) return [];
   return exhibits[i].length === 4 ? [-5.7, -1.9, 1.9, 5.7] : [-4, 0, 4];
 }
 function Landmark({ i }: { i: number }) {
@@ -421,32 +436,12 @@ function Exhibit({ i, j }: { i: number; j: number }) {
             </>
           ) : (
             <Sign
-              title={j === 1 ? "Developer" : "California"}
+              title={j === 1 ? "Developer" : HERO_BIO.location.split(" (")[0]}
               y={2.4}
               z={0.19}
               width={2.28}
             />
           )}
-        </>
-      )}
-      {i === 1 && (
-        <>
-          {box(0, 1.7, 0, 0.28, 0.8, 0.22, ink)}
-          {box(0, 2.4, 0, 2.9, 1.6, 0.22, ink)}
-          {range(4).map((k) => (
-            <group key={k}>
-              {box(
-                -0.95 + k * 0.15,
-                2.9 - k * 0.31,
-                0.13,
-                0.64 + k * 0.23,
-                0.11,
-                0.03,
-                k % 2 ? "#ffb52b" : "#66eada",
-              )}
-            </group>
-          ))}
-          {box(0, 1.32, 0.52, 1.8, 0.09, 0.45, "#7399a7")}
         </>
       )}
       {i === 2 && (

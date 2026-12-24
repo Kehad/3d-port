@@ -141,7 +141,7 @@ export const HeroInterior: React.FC<HeroInteriorProps> = ({ onExit: _onExit }) =
               </p>
               <a
                 href={HERO_BIO.resumeUrl}
-                onClick={(e) => { e.preventDefault(); alert('Resume download triggered: Alex_Chen_Resume_2026.pdf'); }}
+                onClick={(e) => { e.preventDefault(); alert('Resume download triggered: Kehinde_Adigun_Resume_2026.pdf'); }}
                 className="flex items-center justify-center gap-2 w-full py-3 rounded-xl font-bold text-sm text-slate-950 transition-all hover:brightness-110"
                 style={{ background: 'rgb(37,99,235)', color: 'white' }}
               >
