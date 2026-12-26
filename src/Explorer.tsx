@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Group, Vector3 } from "three";
-import { Bike, Car, Footprints, X } from "lucide-react";
+import { X } from "lucide-react";
 import { PlayerRig } from "./components/Characters/PlayerRig";
 import { PlayerCustomization } from "./types/testsprite";
 
@@ -58,21 +58,7 @@ export function Explorer({
             <Preview key={draft.locomotion} config={draft} />
           </Canvas>
         </div>
-        <div className="rides">
-          {(["foot", "bicycle", "car"] as const).map((mode, i) => {
-            const Icon = [Footprints, Bike, Car][i];
-            return (
-              <button
-                key={mode}
-                aria-pressed={draft.locomotion === mode}
-                onClick={() => set({ ...draft, locomotion: mode })}
-              >
-                <Icon />
-                {["Walk", "Bike", "Drive"][i]}
-              </button>
-            );
-          })}
-        </div>
+        <p>Start on foot. Visit the garage for a motorcycle or car.</p>
         <div className="options">
           {(["male", "female"] as const).map((g) => (
             <button

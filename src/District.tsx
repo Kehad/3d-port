@@ -1,3 +1,13 @@
+import { Door, Street, Entry } from "./Street";
+import { Car } from "./components/ExperienceJourney/Car";
+import { Bicycle } from "./components/Characters/Bicycle";
+import { games } from "./Station";
+import { useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { stopsExtra } from "./Station";
+import { Suspense } from "react";
+import { useTexture } from "@react-three/drei";
+import { projectImages } from "./data/projectImages";
 import { Harbor } from "./Harbor";
 import { Keyboard3D } from "./components/Interiors/SkillsInterior";
 import { Desk } from "./Desk";
@@ -103,16 +113,21 @@ function Sculpture({ i }: { i: number }) {
   );
 }
 export const District = memo(function District({
+  racing,
   visit,
+  entry,
+  station,
 }: {
+  racing: boolean;
+  entry: Entry | null;
   visit: (i: number) => void;
+  station: (index: number) => void;
 }) {
   return (
     <>
       <color attach="background" args={["#88dce0"]} />
       {box(0, -1, 9, 77, 1.8, 54, "#ffcc87")}
       {box(0, -0.13, 9, 76, 0.18, 53, "#abd769")}
-      {box(0, -1.05, 0, 220, 0.15, 180, "#44bfc9")}
       {range(90).map((i) => (
         <group
           key={i}
@@ -132,6 +147,64 @@ export const District = memo(function District({
         </group>
       ))}
       <Harbor />
+      <Street />
+      {box(0, -1.05, -38, 250, 0.15, 218, "#44bfc9")}
+      {[-1, 1].map((a) => (
+        <group key={a}>
+          {box(42.5 * a, -0.08, 30, 20, 0.2, 6, "#596071")}
+          {box(51 * a, -0.35, 31, 26, 0.6, 9, "#e6bf80")}
+          <group visible={!racing} position={[51 * a, 0, 24]}>
+            <Sign
+              title={a < 0 ? "Swim • 50 m" : "Race • 120 m"}
+              y={5.5}
+              z={0}
+              width={9}
+            />
+            {[-1, 1].map((side) => (
+              <group key={side}>
+                {box(side * 4.48, 2.7, 0, 0.16, 5.4, 0.2, ink)}
+              </group>
+            ))}
+          </group>
+        </group>
+      ))}
+      {stopsExtra.map((h, i) => (
+        <group
+          key={h.x}
+          position={[h.x, 0, 21]}
+          onClick={(e) => {
+            e.stopPropagation();
+            station(i);
+          }}
+        >
+          {box(0, 2, 0, 7, 4, 6, i ? "#7349ad" : "#dc562d")}
+          {box(0, 4, 0, 7.4, 0.4, 6.4, cream)}
+          {box(0, 1.55, 3, 5.9, 3.1, 0.25, ink)}
+          <Sign title={h.name} width={6} y={3.86} z={3.28} />
+          <group position={[0, 0, 3.2]}>
+            <Door
+              garage={i === 0}
+              entry={entry?.index === i + 4 ? entry : undefined}
+            />
+          </group>
+          {i === 1 &&
+            [-2.26, 2.26].map((a, j) => (
+              <group key={j} position={[a, 0, 3.15]}>
+                {box(0, 1.25, 0, 1.5, 2.5, 0.85, colors[j])}
+                {box(0, 1.72, 0.43, 1.23, 1.05, 0.09, ink)}
+                {box(0, 1.12, 0.66, 1.5, 0.16, 0.65, cream)}
+                {ball(-0.34, 1.34, 0.75, 0.13, "red")}
+                {ball(0.3, 1.26, 0.75, 0.1, "orange")}
+                <Sign
+                  title={["Pairs", "Lights", "Reflex"][j]}
+                  width={1.22}
+                  y={1.7}
+                  z={0.49}
+                />
+              </group>
+            ))}
+        </group>
+      ))}
       {[0, 12, 30].map((z) => (
         <group key={z} position={[0, 0, z]}>
           {box(0, 0, 0, 70, 0.1, 6, "#596071")}
@@ -160,9 +233,9 @@ export const District = memo(function District({
             {box(0, 2.6, 0, 10, 5, 7, colors[i])}
             {box(0, 5.2, 0, 10.6, 0.4, 7.6, cream)}
             {box(0, 5.55, 0, 10, 0.35, 7, colors[i])}
-            {box(0, 1.6, 3.55, 2.45, 3.2, 0.2, ink)}
-            {box(0, 1.65, 3.69, 2, 2.96, 0.12, "#367086")}
-            {box(0.7, 1.45, 3.8, 0.12, 0.5, 0.15, cream)}
+            <group position={[0, 0, 3.66]}>
+              <Door entry={entry?.index === i ? entry : undefined} />
+            </group>
             {[-3.05, 3.05].map((a) => (
               <group position={[a, 0, 3.58]} key={a}>
                 {box(0, 1.85, 0, 3, 2.4, 0.16, cream)}
@@ -224,19 +297,34 @@ export const Gallery = memo(function Gallery({
   sit,
 }: {
   i: number;
-  read: () => void;
+  read: (index?: number) => void;
   sit: () => void;
 }) {
   const c = colors[i];
+  if (i === 3) return <Studio choose={read} />;
   return (
     <>
       <color attach="background" args={["#c4e1dc"]} />
       {range(18).map((j) => (
         <group key={j}>
-          {box(j - 8.5, -0.1, 0, 0.99, 0.2, 14, j % 2 ? "#edb87e" : "#f6c78c")}
+          {box(
+            j - 8.5,
+            -0.1,
+            0,
+            0.99,
+            0.2,
+            14,
+            [
+              ["#edb87e", "#f6c78c"],
+              ["#49777d", "#568589"],
+              ["#dbc8ec", "#e5daf0"],
+              ["#395474", "#3c597a"],
+            ][i][j % 2],
+          )}
         </group>
       ))}
       {box(0, 3, -7, 18, 6, 0.3, c)}
+      <RoomDetails room={i} />
       {box(0, 0.025, 1, 9, 0.04, 7, cream)}
       {box(0, 0.055, 1, 8.6, 0.03, 6.6, c)}
       <Sign
@@ -255,38 +343,49 @@ export const Gallery = memo(function Gallery({
       {[-1, 1].map((a) => (
         <group key={a}>
           {box(a * 9, 2.6, 0, 0.3, 5.2, 14, cream)}
-          {box(a * 6, 2, -6, 4, 4, 1, ink)}
-          {range(4).map((j) => (
-            <group key={j}>
-              {box(a * 6, j + 0.1, -5.4, 4, 0.14, 0.45, cream)}
-              {range(8).map((k) => (
-                <group key={k}>
-                  {box(
-                    a * 6 + k * 0.43 - 1.5,
-                    j + 0.48,
-                    -5.4,
-                    0.34,
-                    0.52 + ((j + k) % 3) * 0.12,
-                    0.33,
-                    colors[(k + j + i) % 4],
-                  )}
+          {i === 0 ? (
+            <>
+              {box(a * 6, 2, -6, 4, 4, 1, ink)}
+              {range(4).map((j) => (
+                <group key={j}>
+                  {box(a * 6, j + 0.1, -5.4, 4, 0.14, 0.45, cream)}
+                  {range(8).map((k) => (
+                    <group key={k}>
+                      {box(
+                        a * 6 + k * 0.43 - 1.5,
+                        j + 0.48,
+                        -5.4,
+                        0.34,
+                        0.52 + ((j + k) % 3) * 0.12,
+                        0.33,
+                        colors[(k + j + i) % 4],
+                      )}
+                    </group>
+                  ))}
                 </group>
               ))}
-            </group>
-          ))}
+            </>
+          ) : (
+            <WallFeature room={i} x={a * 6} />
+          )}
           {box(a * 7, 0.45, 3, 1.1, 0.9, 1.1, cream)}
           {ball(a * 7, 1.6, 3, 1, leaf)}
         </group>
       ))}
       {i === 1 && (
-        <group onClick={read}>
+        <group onClick={() => read()}>
           <Keyboard3D />
         </group>
       )}
+
       {i === 0 && <Desk sit={sit} />}
       {stands(i).map((x, j) =>
         i === 0 && x === 0 ? null : (
-          <group key={j} position={[x, 0, -3.4]} onClick={read}>
+          <group
+            key={j}
+            position={[x, 0, -3.4]}
+            onClick={() => read(i === 2 ? j : 0)}
+          >
             <Exhibit i={i} j={j} />
           </group>
         ),
@@ -307,7 +406,7 @@ const exhibits = [
   PROJECTS.map((p) => p.title),
 ];
 export function stands(i: number) {
-  if (i === 1) return [];
+  if (i === 1 || i === 3) return [];
   return exhibits[i].length === 4 ? [-5.7, -1.9, 1.9, 5.7] : [-4, 0, 4];
 }
 function Landmark({ i }: { i: number }) {
@@ -451,6 +550,12 @@ function Exhibit({ i, j }: { i: number; j: number }) {
             <cylinderGeometry args={[0.69, 0.21, 0.9, 12]} />
             <meshStandardMaterial color="#ffb823" />
           </mesh>
+          {[-1, 1].map((side) => (
+            <mesh key={side} position={[side * 0.62, 2.38, 0]}>
+              <torusGeometry args={[0.26, 0.065, 8, 18]} />
+              <meshStandardMaterial color="#ffbc34" />
+            </mesh>
+          ))}
           <Sign title={EXPERIENCES[j].period} y={3.24} z={0} width={2.8} />
         </>
       )}
@@ -460,6 +565,280 @@ function Exhibit({ i, j }: { i: number; j: number }) {
         </group>
       )}
       <Sign title={label} width={2.8} y={0.75} z={0.83} />
+    </>
+  );
+}
+
+export const projectX = (i: number) => (i - 4) * 4.4;
+function Studio({ choose }: { choose: (index: number) => void }) {
+  return (
+    <>
+      <color attach="background" args={["#a8dacc"]} />
+      {box(0, -0.1, 0, 44, 0.2, 14, "#395474")}
+      {box(0, 3, -7, 44, 6, 0.35, "#b14338")}
+      {box(0, 0.02, 1, 42, 0.04, 4, cream)}
+      {box(0, 0.05, 1, 41.8, 0.02, 3.75, ink)}
+      {[-1, 1].map((a) => (
+        <group key={a}>
+          {box(a * 22, 2.6, 0, 0.3, 5.2, 14, cream)}
+          {box(0, 2.8 + a * 2.65, -6.75, 44, 0.25, 0.24, cream)}
+        </group>
+      ))}
+      {PROJECTS.map((project, j) => (
+        <group key={project.id} position={[projectX(j), 0, 0]}>
+          {box(0, 0.06, -2, 3.8, 0.08, 1.85, "#f5aa39")}
+          <Sign title={project.title} width={3.9} y={1.14} z={-5.42} />
+          {box(0, 2.85, -5.75, 4.16, 2.68, 0.45, ink)}
+          {ball(0, 4.9, -6.3, 0.23, "#ffe8a1")}
+        </group>
+      ))}
+      <Suspense fallback={null}>
+        <ProjectWall choose={choose} />
+      </Suspense>
+    </>
+  );
+}
+function ProjectWall({ choose }: { choose: (index: number) => void }) {
+  const maps = useTexture(PROJECTS.map((p) => projectImages[p.id]));
+  return (
+    <group position={[0, 2.85, -5.52]}>
+      {maps.map((map, j) => {
+        const ratio = map.image.width / map.image.height;
+        const w = Math.min(3.64, 1.75 * ratio);
+        return (
+          <group
+            key={j}
+            position={[projectX(j), 0, 0.06]}
+            onClick={(e) => {
+              e.stopPropagation();
+              choose(j);
+            }}
+          >
+            {box(0, 0, 0, 3.79, 1.92, 0.14, cream)}
+            <mesh position={[0, 0, 0.08]}>
+              <planeGeometry args={[w, w / ratio]} />
+              <meshBasicMaterial map={map} toneMapped={false} />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+function RoomDetails({ room }: { room: number }) {
+  return (
+    <>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          {box(side * 8.75, 0.26, 0, 0.24, 0.52, 14, ink)}
+          {box(side * 8.75, 4.95, 0, 0.25, 0.22, 14, colors[room])}
+          {range(4).map((j) => (
+            <group key={j} position={[side * 8.7, 2.9, 3 * j - 4.5]}>
+              {box(0, 0, 0, 0.18, 3, 2.48, ink)}
+              {box(
+                -side * 0.12,
+                0,
+                0,
+                0.12,
+                2.73,
+                2.24,
+                room === 3 ? "#cc513a" : "#9fe5ef",
+              )}
+              {box(-side * 0.22, 0, 0, 0.12, 0.12, 2.4, cream)}
+              {box(-side * 0.22, 0, 0, 0.12, 2.9, 0.1, cream)}
+            </group>
+          ))}
+          {range(9).map((j) => (
+            <group key={j}>
+              {box(side * 4, 0.077, j * 0.7 - 1.8, 0.16, 0.01, 0.33, cream)}
+            </group>
+          ))}
+        </group>
+      ))}
+      {box(0, 0.22, -6.67, 18, 0.44, 0.32, ink)}
+      {box(0, 5.86, -6.72, 18, 0.25, 0.4, cream)}
+    </>
+  );
+}
+function WallFeature({ room, x }: { room: number; x: number }) {
+  return (
+    <group position={[x, 0, -6]}>
+      {room === 1 ? (
+        <>
+          {box(0, 2.35, 0, 3.6, 4.7, 1, ink)}
+          {range(7).map((j) => (
+            <group key={j} position={[0, 0.5 + j * 0.61, 0.56]}>
+              {box(0, 0, 0, 3.3, 0.49, 0.09, "#426379")}
+              {range(5).map((k) => (
+                <group key={k}>
+                  {ball(
+                    k * 0.29 - 1.27,
+                    0,
+                    0.09,
+                    0.09,
+                    k === j % 5 ? "orange" : "#61ffd0",
+                  )}
+                </group>
+              ))}
+              {box(0.94, 0, 0.06, 1.12, 0.11, 0.1, ink)}
+            </group>
+          ))}
+        </>
+      ) : room === 2 ? (
+        <>
+          {[-1.3, 0, 1.3].map((a) => (
+            <group key={a} position={[a, 0, 0]}>
+              <mesh position={[0, 2.5, 0]} castShadow>
+                <cylinderGeometry args={[0.36, 0.45, 5, 12]} />
+                <meshStandardMaterial color={cream} />
+              </mesh>
+              {box(0, 5, 0, 1, 0.37, 1, cream)}
+              {box(0, 0.31, 0, 1, 0.62, 1, cream)}
+            </group>
+          ))}
+        </>
+      ) : (
+        <>
+          {range(8).map((j) => (
+            <group key={j}>
+              {box(
+                (j - 3.5) * 0.49,
+                2.8,
+                (j % 2) * 0.28,
+                0.5,
+                5.6,
+                0.4,
+                j % 2 ? "#cc433e" : "#902741",
+              )}
+            </group>
+          ))}
+        </>
+      )}
+    </group>
+  );
+}
+
+const parkedCar = new T.Vector3(3.7, 0.07, -2);
+const parkedBike = new T.Vector3(-3.7, 0.07, -2);
+export function Facility({
+  garage,
+  choose,
+  progress,
+}: {
+  garage: boolean;
+  choose: (i: number) => void;
+  progress: { current: number };
+}) {
+  const hinge = useRef<T.Group>(null!);
+  useFrame(() => {
+    if (hinge.current) {
+      const p = progress.current;
+      hinge.current.rotation.y =
+        1.12 *
+        T.MathUtils.smoothstep(p, 0, 0.36) *
+        (1 - T.MathUtils.smoothstep(p, 1.45, 2.08));
+    }
+  });
+  return (
+    <>
+      <color attach="background" args={["#acd8d4"]} />
+      {box(0, -0.12, 0, 18, 0.24, 14, garage ? "#667386" : "#34274e")}
+      {box(0, 3, -7, 18, 6, 0.28, garage ? "#e65732" : "#713eaa")}
+      <Sign
+        title={garage ? "Motor works" : "Game station"}
+        width={7}
+        y={4.92}
+        z={-6.8}
+      />
+      {[-1, 1].map((a) => (
+        <group key={a}>
+          {box(a * 9, 2, 0, 0.28, 4, 14, ink)}
+          {box(a * 8.8, 3.88, 0, 0.16, 0.2, 14, garage ? "#ffcf34" : "#6cfaff")}
+          {range(8).map((j) => (
+            <group key={j}>
+              {box(a * 1.2, 0.012, j * 1.4 - 5, 0.11, 0.02, 0.72, cream)}
+            </group>
+          ))}
+        </group>
+      ))}
+      {box(0, 0.03, 6, 3, 0.05, 0.9, "#49c69f")}
+      {garage ? (
+        <>
+          {[-1, 1].map((a) => (
+            <group key={a} position={[a * 3.7, 0, -2]}>
+              {box(0, 0.025, 0, 4.4, 0.05, 5.8, "#ffc752")}
+              {box(0, 0.052, 0, 4.1, 0.018, 5.5, ink)}
+              <Sign
+                title={a === 1 ? "Car" : "Motorcycle"}
+                y={2.4}
+                width={4}
+                z={-4.72}
+              />
+              {range(3).map((j) => (
+                <group key={j} position={[a * 3, 0.32 + j * 0.54, -3.4]}>
+                  <mesh rotation={[Math.PI / 2, 0, 0]}>
+                    <torusGeometry args={[0.57, 0.26, 8, 20]} />
+                    <meshStandardMaterial color="#202435" />
+                  </mesh>
+                </group>
+              ))}
+            </group>
+          ))}
+          <group onClick={() => choose(0)}>
+            <Bicycle
+              parked
+              position={parkedBike}
+              gender="male"
+              rotationY={0}
+              speed={0}
+              isIgnited={false}
+            />
+          </group>
+          <group onClick={() => choose(1)}>
+            <Car
+              position={parkedCar}
+              rotationY={0}
+              speed={0}
+              isIgnited={false}
+            />
+            <group position={[2.76, 0.07, -1.38]} ref={hinge}>
+              {box(0, 0.59, -0.62, 0.05, 0.51, 1.24, "#0876b4")}
+              {box(0, 0.99, -0.62, 0.035, 0.3, 1.15, "#15283f")}
+              {box(-0.04, 0.73, -1, 0.06, 0.05, 0.18, cream)}
+            </group>
+          </group>
+        </>
+      ) : (
+        games.map((name, j) => (
+          <group
+            key={name}
+            position={[(j - 2) * 3.2, 0, -3]}
+            onClick={() => choose(j)}
+          >
+            {box(0, 1.9, 0, 2.65, 3.8, 1.55, colors[j % 4])}
+            {box(0, 2.26, 0.8, 2.34, 1.74, 0.14, ink)}
+            <Sign title={name} width={2.18} y={3.48} z={0.8} />
+            {range(5).map((k) => (
+              <group key={k}>
+                {box(
+                  (k - 2) * 0.37,
+                  2.26 + Math.sin(j + k) * 0.35,
+                  0.9,
+                  0.29,
+                  0.29,
+                  0.08,
+                  colors[(k + j + 1) % 4],
+                )}
+              </group>
+            ))}
+            {box(0, 1.33, 1, 2.58, 0.18, 0.93, cream)}
+            {box(-0.68, 1.62, 1.2, 0.1, 0.45, 0.1, ink)}
+            {ball(-0.68, 1.87, 1.2, 0.19, "#ed4435")}
+            {ball(0.56, 1.43, 1.24, 0.15, "orange")}
+            {ball(0.99, 1.43, 1.24, 0.15, "red")}
+          </group>
+        ))
+      )}
     </>
   );
 }

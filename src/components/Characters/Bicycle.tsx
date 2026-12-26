@@ -5,6 +5,7 @@ import { AvatarModel } from "./AvatarModel";
 import { AvatarGender } from "../../types/testsprite";
 
 interface MotorcycleProps {
+  parked?: boolean;
   gender: AvatarGender;
   position: THREE.Vector3;
   rotationY: number;
@@ -19,6 +20,7 @@ const WHEEL_RADIUS = 0.35;
 const SPEED_SCALE = 45;
 
 export const Bicycle: React.FC<MotorcycleProps> = ({
+  parked = false,
   gender,
   position,
   rotationY,
@@ -521,16 +523,18 @@ export const Bicycle: React.FC<MotorcycleProps> = ({
         </group>
 
         {/* ================= AVATAR RIDER IN MOTORCYCLE POSE ================= */}
-        <group position={[0, 0.44, -0.24]}>
-          <AvatarModel
-            gender={gender}
-            pose="biking"
-            speed={speed}
-            steeringAngle={steeringAngle}
-            outfitColor={outfitColor}
-            hairColor={hairColor}
-          />
-        </group>
+        {!parked && (
+          <group position={[0, 0.44, -0.24]}>
+            <AvatarModel
+              gender={gender}
+              pose="biking"
+              speed={speed}
+              steeringAngle={steeringAngle}
+              outfitColor={outfitColor}
+              hairColor={hairColor}
+            />
+          </group>
+        )}
       </group>
     </group>
   );
